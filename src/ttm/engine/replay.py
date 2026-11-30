@@ -8,7 +8,8 @@ Each trading day d (union of all bar days in [start, end]):
      and returns Decisions, which become
      orders for the symbol's next bar. No order ever fills on the bar it was decided on.
 
-Shares are fractional (no PSE board lots). Decision.weight is a target fraction of
+Orders below fees.min_order_value (gross PHP) are skipped, except a full exit
+(weight 0) and delisting liquidation. Shares are fractional (no PSE board lots). Decision.weight is a target fraction of
 portfolio value: "buy" only raises a position, "sell" only lowers it, "hold" is ignored.
 """
 from __future__ import annotations
@@ -69,12 +70,22 @@ class Trade:
     reason: str = "policy"  # "policy" | "delisted"
 
 
+@dataclass(frozen=True)
+class Skipped:
+    """An order the engine declined to fill, with the reason."""
+    symbol: str
+    day: date
+    side: str
+    reason: str  # "fees_exceed_proceeds" | "below_min_order_value"
+
+
 @dataclass
 class Result:
     days: list[date]
     equity: np.ndarray  # equity at close, one value per day
     cash: np.ndarray
     trades: list[Trade] = field(default_factory=list)
+    skipped: list[Skipped] = field(default_factory=list)
     final_value: float = 0.0
 
     def equity_frame(self) -> pl.DataFrame:
@@ -140,6 +151,7 @@ def run(policy: Policy, bars_by_symbol: dict[str, list[Bar]], start: date, end: 
     dead = np.zeros(n_sym, dtype=bool)
     pending: dict[int, Decision] = {}
     trades: list[Trade] = []
+    skipped: list[Skipped] = []
     equity = np.empty(n_days)
     cash_curve = np.empty(n_days)
 
@@ -156,7 +168,7 @@ def run(policy: Policy, bars_by_symbol: dict[str, list[Bar]], start: date, end: 
                 for d in sorted(orders, key=lambda o: o.action != "sell"):
                     k = sym_idx[d.symbol]
                     px = float(opens[k])
-                    cash, t = _fill(d, k, px, port, cash, holdings, fees, today)
+                    cash, t = _fill(d, k, px, port, cash, holdings, fees, today, skipped)
                     if t is not None:
                         trades.append(t)
 
@@ -168,7 +180,7 @@ def run(policy: Policy, bars_by_symbol: dict[str, list[Bar]], start: date, end: 
             if qty > _EPS:
                 px = float(close_m[i, k])
                 gross = qty * px
-                fee = fees.total(gross, "sell")
+                fee = min(fees.total(gross, "sell"), cash + gross)  # cash never below zero
                 cash += gross - fee
                 holdings[k] = 0.0
                 trades.append(Trade(symbols[k], today, "sell", qty, px, fee, "delisted"))
@@ -198,16 +210,21 @@ def run(policy: Policy, bars_by_symbol: dict[str, list[Bar]], start: date, end: 
                 pending[k] = d
 
     final = float(equity[-1]) if n_days else float(cash)
-    return Result(days=days, equity=equity, cash=cash_curve, trades=trades, final_value=final)
+    return Result(days=days, equity=equity, cash=cash_curve, trades=trades, skipped=skipped,
+                  final_value=final)
 
 
 def _fill(d: Decision, k: int, px: float, port: float, cash: float, holdings: np.ndarray,
-          fees: FeeModel, today: date) -> tuple[float, Trade | None]:
+          fees: FeeModel, today: date,
+          skipped: list[Skipped]) -> tuple[float, Trade | None]:
     held_value = holdings[k] * px
     target = d.weight * port
     if d.action == "buy" and target > held_value + _EPS:
         gross = min(target - held_value, fees.max_buy_gross(cash))
         if gross <= _EPS:
+            return cash, None
+        if gross < fees.min_order_value:
+            skipped.append(Skipped(d.symbol, today, "buy", "below_min_order_value"))
             return cash, None
         qty = gross / px
         fee = fees.total(gross, "buy")
@@ -216,7 +233,13 @@ def _fill(d: Decision, k: int, px: float, port: float, cash: float, holdings: np
     if d.action == "sell" and target < held_value - _EPS:
         qty = holdings[k] if d.weight == 0.0 else holdings[k] - target / px
         gross = qty * px
+        if gross < fees.min_order_value and d.weight != 0.0:  # full exits are exempt
+            skipped.append(Skipped(d.symbol, today, "sell", "below_min_order_value"))
+            return cash, None
         fee = fees.total(gross, "sell")
+        if cash + gross - fee < 0.0:  # fees exceed proceeds and cash cannot cover it
+            skipped.append(Skipped(d.symbol, today, "sell", "fees_exceed_proceeds"))
+            return cash, None
         holdings[k] -= qty
         if d.weight == 0.0:
             holdings[k] = 0.0
@@ -234,4 +257,4 @@ def _ffill(m: np.ndarray) -> np.ndarray:
     return out
 
 
-__all__ = ["HistoryView", "Result", "Trade", "run"]
+__all__ = ["HistoryView", "Result", "Skipped", "Trade", "run"]

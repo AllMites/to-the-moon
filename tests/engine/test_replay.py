@@ -149,6 +149,50 @@ def test_next_open_execution():
     assert all(t.day > D0 for t in res.trades)
 
 
+class SellAll:
+    name = "sell_all"
+
+    def __init__(self):
+        self.t = 0
+
+    def decide(self, today, history, cash, holdings):
+        self.t += 1
+        if self.t == 1:
+            return [Decision("A", today, "buy", 1.0)]
+        return [Decision("A", today, "sell", 0.0)] if self.t == 3 and holdings else []
+
+
+def test_sell_with_fees_above_proceeds_never_overdraws_cash():
+    fees = FeeModel(0.0, 20.0, 0.0, 0.0, 0.0, 0.0)  # flat 20 PHP minimum commission
+    # buy all-in at 100, price then collapses so the position is worth < 20 PHP
+    bars = {"A": series("A", [100.0, 100.0, 1.0, 1.0, 1.0])}
+    res = run(SellAll(), bars, D0, D0 + timedelta(days=4), 1000.0, fees)
+    assert (res.cash >= 0.0).all()
+    assert [(x.side, x.reason) for x in res.skipped] == [("sell", "fees_exceed_proceeds")]
+    assert [t.side for t in res.trades] == ["buy"]
+
+
+def test_no_trade_band_skips_small_orders_but_not_full_exit():
+    fees = FeeModel(0.0025, 20.0, 0.12, 0.0, 0.0, 0.0, min_order_value=5000.0)
+
+    class P:
+        name = "p"
+        t = 0
+
+        def decide(self, today, history, cash, holdings):
+            self.t += 1
+            return {1: [Decision("A", today, "buy", 0.9)],
+                    2: [Decision("A", today, "buy", 0.91)],   # +1% of 100k = 1000 < band
+                    3: [Decision("A", today, "sell", 0.895)],  # trim 1000 < band
+                    4: [Decision("A", today, "sell", 0.0)]}.get(self.t, [])
+
+    bars = {"A": series("A", [10.0] * 8)}
+    res = run(P(), bars, D0, D0 + timedelta(days=7), 100_000.0, fees)
+    assert [t.side for t in res.trades] == ["buy", "sell"]
+    assert [x.reason for x in res.skipped] == ["below_min_order_value"] * 2
+    assert load_fees().min_order_value == 5000.0
+
+
 # (4) delisted names are force-liquidated at their last bar's close
 def test_forced_liquidation_on_delisting():
     fees = load_fees()

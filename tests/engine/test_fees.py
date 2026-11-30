@@ -5,7 +5,7 @@ from ttm.engine.fees import FeeModel, load_fees
 # Hand-computed against the placeholder values in config/fees.toml:
 # commission 0.25% (min PHP 20), VAT 12% on commission, PSE 0.005%, SCCP 0.01%,
 # sales tax 0.1% on sells. If the config changes, recompute these by hand.
-PLACEHOLDER = FeeModel(0.0025, 20.0, 0.12, 0.00005, 0.0001, 0.001)
+PLACEHOLDER = FeeModel(0.0025, 20.0, 0.12, 0.00005, 0.0001, 0.001, 5000.0)
 
 
 def test_config_loads_placeholder_values():

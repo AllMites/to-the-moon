@@ -28,6 +28,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -57,6 +58,32 @@ def http(url: str, data: bytes | None = None, ctype: str | None = None,
             err = e
             time.sleep(2 ** i)
     raise RuntimeError(f"fetch failed after {tries} tries: {url}") from err
+
+
+@dataclass
+class FetchReport:
+    """Outcome of a fetch run. `ok` names fetched, `failed` is (name, error) pairs."""
+    ok: list[str] = field(default_factory=list)
+    failed: list[tuple[str, str]] = field(default_factory=list)
+    rows: dict[str, int] = field(default_factory=dict)
+
+    def summary(self) -> str:
+        bad = ", ".join(f"{n} ({e})" for n, e in self.failed)
+        return f"{len(self.ok)} ok, {len(self.failed)} failed: {bad}"
+
+
+class FetchIncomplete(RuntimeError):
+    """Some symbols or series failed; `.report` has the full picture."""
+
+    def __init__(self, report: FetchReport) -> None:
+        super().__init__(report.summary())
+        self.report = report
+
+
+def _finish(report: FetchReport, allow_partial: bool) -> FetchReport:
+    if report.failed and not allow_partial:
+        raise FetchIncomplete(report)
+    return report
 
 
 # ---- PSE EDGE ---------------------------------------------------------------
@@ -105,7 +132,10 @@ def edge_bars(symbol: str, cmpy_id: str, security_id: str,
     return pl.DataFrame(rows, schema=list(store.BAR_SCHEMA), orient="row")
 
 
-def fetch_pse(symbols: list[str] | None, limit: int | None, root: Path) -> int:
+def fetch_pse(symbols: list[str] | None, limit: int | None, root: Path,
+              allow_partial: bool = False) -> FetchReport:
+    """Fetch bars per symbol. Failures are collected, never skipped silently: raises
+    FetchIncomplete after trying every symbol unless allow_partial (report still lists them)."""
     directory = edge_directory()
     if not directory:
         raise RuntimeError("EDGE directory parse returned nothing; markup may have changed")
@@ -115,18 +145,21 @@ def fetch_pse(symbols: list[str] | None, limit: int | None, root: Path) -> int:
     chosen = [c for c in directory if symbols is None or c["symbol"] in symbols]
     if limit:
         chosen = chosen[:limit]
-    n = 0
+    report = FetchReport()
     for c in chosen:
+        sym = c["symbol"]
         try:
-            df = edge_bars(c["symbol"], c["cmpy_id"], c["security_id"])
-        except RuntimeError as e:
-            print(f"skip {c['symbol']}: {e}", file=sys.stderr)
+            df = edge_bars(sym, c["cmpy_id"], c["security_id"])
+        except (RuntimeError, ValueError, KeyError, TypeError) as e:
+            print(f"FAILED {sym}: {e}", file=sys.stderr)
+            report.failed.append((sym, str(e)))
             continue
         if df.height:
             store.save_bars(df, root)
-            n += df.height
+        report.ok.append(sym)
+        report.rows[sym] = df.height
         time.sleep(POLITE_SLEEP)
-    return n
+    return _finish(report, allow_partial)
 
 
 # ---- Macro ------------------------------------------------------------------
@@ -187,17 +220,20 @@ MACRO_JOBS = {
 }
 
 
-def fetch_macro(root: Path) -> dict[str, int]:
-    done = {}
+def fetch_macro(root: Path, allow_partial: bool = False) -> FetchReport:
+    """Fetch every macro series; failures are collected and raised (see fetch_pse)."""
+    report = FetchReport()
     for name, job in MACRO_JOBS.items():
         try:
             df = job()
         except (RuntimeError, ValueError, KeyError, IndexError, TypeError) as e:  # next source
-            print(f"macro {name} failed: {e}", file=sys.stderr)
+            print(f"macro {name} FAILED: {e}", file=sys.stderr)
+            report.failed.append((name, str(e)))
             continue
         store.save_macro(df, root)
-        done[name] = df.height
-    return done
+        report.ok.append(name)
+        report.rows[name] = df.height
+    return _finish(report, allow_partial)
 
 
 def import_delistings(path: Path, root: Path) -> int:
@@ -220,16 +256,24 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--skip-macro", action="store_true")
     ap.add_argument("--skip-pse", action="store_true")
+    ap.add_argument("--allow-partial", action="store_true",
+                    help="report failed symbols/series instead of exiting non-zero")
     ap.add_argument("--delistings", default=None, help="CSV of cited delisted names")
     a = ap.parse_args(argv)
     root = Path(a.root)
     if a.delistings:
         print("delisted names:", import_delistings(Path(a.delistings), root))
     syms = a.symbols.split(",") if a.symbols else None
-    if not a.skip_pse:
-        print("pse bars:", fetch_pse(syms, a.limit, root))
-    if not a.skip_macro:
-        print("macro:", fetch_macro(root))
+    reports = []
+    try:
+        if not a.skip_pse:
+            reports.append(("pse bars", fetch_pse(syms, a.limit, root, a.allow_partial)))
+        if not a.skip_macro:
+            reports.append(("macro", fetch_macro(root, a.allow_partial)))
+    except FetchIncomplete as e:
+        sys.exit(f"INCOMPLETE FETCH: {e}")
+    for name, r in reports:
+        print(f"{name}: {r.summary()}")
 
 
 if __name__ == "__main__":
