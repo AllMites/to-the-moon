@@ -1,19 +1,31 @@
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import polars as pl
 import pytest
 
-from ttm.archetypes import BuyHoldParams
+from ttm.archetypes import BuyHoldParams, NewsParams
 from ttm.contracts import Bar
 from ttm.data import fixtures
 from ttm.engine import FeeModel
+from ttm.features import NewsToneSignal
 from ttm.runs import RunSpec, build_specs, default_specs, load_all, quarter_starts, run_grid
 from ttm.runs.__main__ import main
 
 COLUMNS = ["run_id", "archetype", "params_id", "start", "symbol", "day", "action", "weight",
-           "label_1y", "label_10y", "label_risk_1y", "label_risk_10y", "benchmark"]
+           "notional", "label_1y", "label_10y", "label_risk_1y", "label_risk_10y", "benchmark"]
+
+
+def _news(tone_of=lambda ts: 0.0, start=datetime(2012, 1, 1), end=datetime(2021, 1, 1)):
+    """Synthetic market-wide news every 6 hours, tone given by `tone_of(published_at)`."""
+    ts, t = [], start
+    while t < end:
+        ts.append(t)
+        t += timedelta(hours=6)
+    return pl.DataFrame({"published_at": ts, "source": "x",
+                         "tone": [float(tone_of(x)) for x in ts], "goldstein": None,
+                         "themes": ""}, schema_overrides={"goldstein": pl.Float64})
 
 
 def _series(sym: str, days: list[date], close_of) -> list[Bar]:
@@ -42,6 +54,67 @@ def test_buy_and_hold_run_gives_hand_computed_excess():
     assert row["benchmark"] == "PSEI"
     assert row["label_1y"] == pytest.approx(0.5 - 0.1)  # X 100 -> 150, PSEI 1000 -> 1100
     assert row["label_10y"] is None                     # data ends 2012
+    assert row["notional"] == pytest.approx(1_000_000.0)  # all cash into X: weight 0 -> 1
+    # fees are charged on that notional, not on a fixed 100,000 PHP
+    fees = FeeModel(0.0025, 20.0, 0.12, 0.00005, 0.0001, 0.001)
+    paid = run_grid({"X": x, "PSEI": psei}, [spec], fees, workers=1).row(0, named=True)
+    n = 1_000_000.0
+    net = (1.5 * n - fees.total(1.5 * n, "sell")) / (n + fees.total(n, "buy")) - 1
+    assert paid["label_1y"] == pytest.approx(net - 0.1)
+
+
+def _news_market():
+    days = [d for d in (date(2015, 1, 5) + timedelta(days=i) for i in range(3 * 365))
+            if d.weekday() < 5]
+    return {"X": _series("X", days, lambda d: 100.0 + d.toordinal() % 7),
+            "Y": _series("Y", days, lambda d: 50.0 + d.toordinal() % 5),
+            "PSEI": _series("PSEI", days, lambda d: 1000.0)}
+
+
+def test_news_reactor_runs_on_news_tone_7_without_future_news():
+    bars = _news_market()
+    switch = datetime(2015, 9, 1)
+    # tone +5 (good news) from 2012 until the switch, -5 after: buy, then exit
+    news = _news(lambda t: -5.0 if t >= switch else 5.0)
+    spec = RunSpec(0, "news", NewsParams(0.3, -0.3, 0.25), "b", date(2015, 1, 5))
+    out = run_grid(bars, [spec], FeeModel.zero(), workers=1, news=news)
+    assert out.height > 0 and set(out["archetype"]) == {"news"}
+    # coverage starts 2015-02-19: the signal is null (no action) until a full 7-day window
+    # fits, although the frame has good news since 2012
+    assert out["day"].min() == date(2015, 2, 26)
+    assert set(out.filter(pl.col("day") < date(2015, 9, 1))["action"]) == {"buy"}
+    sells = out.filter(pl.col("action") == "sell")
+    sig = NewsToneSignal(news)
+    first_sell = min(d for d in sells["day"])
+    tdays = [b.day for b in bars["X"]]
+    assert first_sell > switch.date() and sig("X", first_sell) <= -0.3
+    assert all(sig("X", d) > -0.3 for d in tdays if date(2015, 2, 26) <= d < first_sell)
+    # news published after a decision day's cutoff cannot change that day's decisions
+    cut = datetime(2016, 3, 1, 8, 0)
+    late = news.with_columns(pl.when(pl.col("published_at") > cut).then(pl.col("tone") + 500)
+                             .otherwise(pl.col("tone")).alias("tone"))
+    alt = run_grid(bars, [spec], FeeModel.zero(), workers=1, news=late)
+    early = pl.col("day") <= date(2016, 3, 1)
+    assert out.filter(early).drop("label_1y", "label_risk_1y", "label_10y",
+                                  "label_risk_10y").equals(
+        alt.filter(early).drop("label_1y", "label_risk_1y", "label_10y", "label_risk_10y"))
+    assert not out.equals(alt)
+
+
+def test_news_signal_null_before_coverage_and_scaled():
+    sig = NewsToneSignal(_news(lambda t: 30.0))
+    assert sig("X", date(2014, 6, 2)) is None       # before GDELT 2 coverage
+    assert sig("X", date(2016, 6, 1)) == 1.0         # 30 / 10 clipped to 1
+    assert NewsToneSignal(None)("X", date(2016, 6, 1)) is None
+    half = NewsToneSignal(_news(lambda t: -4.0))
+    assert half("Y", date(2016, 6, 1)) == pytest.approx(-0.4)
+
+
+def test_news_specs_without_news_frame_fail_loudly():
+    bars = _news_market()
+    spec = RunSpec(0, "news", NewsParams(), "b", date(2015, 1, 5))
+    with pytest.raises(ValueError, match="news"):
+        run_grid(bars, [spec], FeeModel.zero(), workers=1)
 
 
 def test_quarter_starts():
@@ -54,8 +127,8 @@ def test_seed_shifts_params_seed():
     a = build_specs([date(2010, 1, 4)], ("buyhold",), seed=0)
     b = build_specs([date(2010, 1, 4)], ("buyhold",), seed=1)
     assert [s.params.seed + 1000 for s in a] == [s.params.seed for s in b]
-    with pytest.raises(ValueError):
-        build_specs([date(2010, 1, 4)], ("news",))
+    assert {s.archetype for s in build_specs([date(2010, 1, 4)])} == {
+        "momentum", "disposition", "dca", "buyhold", "news"}
 
 
 @pytest.fixture(scope="module")
@@ -69,11 +142,14 @@ def test_fixture_runner_deterministic_and_parallel_equal(fx):
     specs = default_specs(bars, seed=3)
     assert len(specs) >= 3000  # thousands of runs on the fixture
     sub = specs[::150]
+    assert "news" in {s.archetype for s in sub}
     fees = FeeModel(0.0025, 20.0, 0.12, 0.00005, 0.0001, 0.001)
-    serial = run_grid(bars, sub, fees, workers=1)
-    par1 = run_grid(bars, sub, fees, workers=2, root=root)
-    par2 = run_grid(bars, sub, fees, workers=2, root=root)
+    news = _news(lambda t: 4.0 * ((t.toordinal() // 30) % 3 - 1))  # monthly regime flips
+    serial = run_grid(bars, sub, fees, workers=1, news=news)
+    par1 = run_grid(bars, sub, fees, workers=2, root=root, news=news)
+    par2 = run_grid(bars, sub, fees, workers=2, root=root, news=news)
     assert serial.height > 0 and serial.columns == COLUMNS
+    assert (serial["archetype"] == "news").any()
     assert par1.equals(par2)
     assert serial.equals(par1)
 
@@ -81,7 +157,7 @@ def test_fixture_runner_deterministic_and_parallel_equal(fx):
 def test_fixture_table_shape(fx):
     _, bars = fx
     specs = [s for s in default_specs(bars) if s.start.year in (2010, 2019)][::10]
-    t = run_grid(bars, specs, FeeModel.zero(), workers=1)
+    t = run_grid(bars, specs, FeeModel.zero(), workers=1, news=_news())
     assert "PSEI" not in t["symbol"].to_list()
     assert set(t["action"].unique()) <= {"buy", "sell"}
     assert t["benchmark"].unique().to_list() == ["PSEI"]

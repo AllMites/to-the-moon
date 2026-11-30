@@ -9,11 +9,15 @@ import argparse
 import sys
 import tempfile
 import time
+from datetime import datetime
 from pathlib import Path
+
+import polars as pl
 
 from ttm.data import fixtures, store
 from ttm.engine import load_fees
 from ttm.labels import LabelConfig
+from ttm.news import load_news
 from ttm.runs.runner import DEFAULT_ARCHETYPES, DEFAULT_CASH, default_specs, load_all, run_grid
 
 
@@ -32,9 +36,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fees", default=None, help="fees toml (default config/fees.toml)")
     ap.add_argument("--cash", type=float, default=DEFAULT_CASH)
     ap.add_argument("--limit", type=int, default=None, help="only the first N runs")
+    ap.add_argument("--news", default=None,
+                    help="news parquet (ttm.news.SCHEMA) for the news archetype; --real "
+                         "default <root>/news.parquet, --fixture uses the bundled fixture")
     a = ap.parse_args(argv)
 
     t0 = time.perf_counter()
+    archetypes = tuple(a.archetypes.split(","))
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(a.root) if a.real and a.root else (
             store.default_root() if a.real else fixtures.build(Path(tmp) / "fixture"))
@@ -42,11 +50,21 @@ def main(argv: list[str] | None = None) -> int:
         if not bars:
             print(f"no bars under {root}", file=sys.stderr)
             return 1
-        specs = default_specs(bars, tuple(a.archetypes.split(",")), a.seed, a.every_months)
+        news = None
+        if "news" in archetypes:
+            npath = Path(a.news) if a.news else (root / "news.parquet" if a.real else None)
+            if npath is not None and not npath.exists():
+                print(f"news archetype needs news: {npath} not found (pass --news, or drop "
+                      "'news' from --archetypes)", file=sys.stderr)
+                return 1
+            news = (pl.read_parquet(npath) if npath is not None else
+                    load_news(datetime(1900, 1, 1), datetime(2100, 1, 1),
+                              datetime(2100, 1, 1), source="fixture"))
+        specs = default_specs(bars, archetypes, a.seed, a.every_months)
         if a.limit is not None:
             specs = specs[: a.limit]
         table = run_grid(bars, specs, load_fees(a.fees), a.cash, a.workers, root,
-                         LabelConfig(benchmark=a.benchmark))
+                         LabelConfig(benchmark=a.benchmark), news)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     table.write_parquet(out)

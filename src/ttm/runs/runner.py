@@ -1,8 +1,9 @@
 """Run archetype x param grid x start dates through the engine and label every decision.
 
 Output (one row per buy/sell decision; "hold" decisions are no-ops in the engine and are
-not recorded): run_id, archetype, params_id, start, symbol, day, action, weight,
-label_1y, label_10y, label_risk_1y, label_risk_10y, benchmark.
+not recorded): run_id, archetype, params_id, start, symbol, day, action, weight, notional
+(PHP traded: portfolio value x |weight change| at the decision close; label fees scale with
+it), label_1y, label_10y, label_risk_1y, label_risk_10y, benchmark.
 
 Labels come from `ttm.labels` (see its docstring for the definition). They are computed in
 the parent process from the full price history, after all runs finish; the policies inside
@@ -12,7 +13,10 @@ DATA CAVEAT: real prices start 2009-08 (PSE EDGE floor), so on real data label_1
 for decisions after about 2015-2016. Nulls are written as nulls, never extrapolated. The
 fixture (2010-2020) only has 10y labels for decisions in 2010.
 
-Not run: the news archetype (needs a point-in-time news signal from the news/feature lanes).
+News archetype: its news_signal is `ttm.features.NewsToneSignal` over the `news` frame given
+to `run_grid` (feature news_tone_7 at the decision day, scaled to [-1, 1]); null before news
+coverage means no action, and only news published by the feature cutoff is visible. A grid
+with news specs and no news frame raises instead of running a reactor that never acts.
 Index symbols (PSEI) are benchmark-only and never traded.
 
 Determinism: run order, params, and seeds depend only on the data and `seed`; multiprocessing
@@ -31,13 +35,15 @@ from typing import Any
 import polars as pl
 
 from ttm.archetypes import ARCHETYPES
+from ttm.archetypes._common import current_weight, portfolio_value
 from ttm.contracts import Bar, Decision, Policy
 from ttm.data import store
 from ttm.engine import FeeModel, load_fees
 from ttm.engine import run as engine_run
+from ttm.features import NewsToneSignal
 from ttm.labels import INDEX_SYMBOLS, LabelConfig, label_decisions
 
-DEFAULT_ARCHETYPES = ("momentum", "disposition", "dca", "buyhold")
+DEFAULT_ARCHETYPES = ("momentum", "disposition", "dca", "buyhold", "news")
 DEFAULT_CASH = 1_000_000.0
 
 
@@ -51,17 +57,26 @@ class RunSpec:
 
 
 class Recorder:
-    """Policy wrapper that records every non-hold decision the inner policy makes."""
+    """Policy wrapper that records every non-hold decision the inner policy makes.
+
+    `log` holds (decision, notional) where notional = portfolio value x |target weight -
+    current weight| at the decision-day close: the PHP the decision asks the engine to trade.
+    """
 
     def __init__(self, inner: Policy):
         self.inner = inner
         self.name = inner.name
-        self.log: list[Decision] = []
+        self.log: list[tuple[Decision, float]] = []
 
     def decide(self, today: date, history: dict[str, list[Bar]], cash: float,
                holdings: dict[str, float]) -> list[Decision]:
         out = self.inner.decide(today, history, cash, holdings) or []
-        self.log.extend(d for d in out if d.action != "hold")
+        acted = [d for d in out if d.action != "hold"]
+        if acted:
+            pv = portfolio_value(cash, holdings, history)
+            for d in acted:
+                cur = current_weight(d.symbol, cash, holdings, history)
+                self.log.append((d, pv * abs(float(d.weight) - cur)))
         return out
 
 
@@ -96,8 +111,6 @@ def build_specs(starts: list[date], archetypes: tuple[str, ...] = DEFAULT_ARCHET
     """Archetype x params grid x start date. `seed` shifts every params seed."""
     specs: list[RunSpec] = []
     for name in archetypes:
-        if name == "news":
-            raise ValueError("news archetype needs a news signal; not supported here")
         pcls, _ = ARCHETYPES[name]
         for p in pcls.grid():
             p = dataclasses.replace(p, seed=p.seed + 1000 * seed)
@@ -118,39 +131,50 @@ def load_all(root: Path | str) -> dict[str, list[Bar]]:
 
 
 def _init(bars: dict[str, list[Bar]] | None, root: str | None, fees: FeeModel, cash: float,
-          end: date, index_symbols: tuple[str, ...]) -> None:
+          end: date, index_symbols: tuple[str, ...], news: pl.DataFrame | None = None) -> None:
     if bars is None:
         bars = load_all(root)
     _W["bars"] = {s: b for s, b in bars.items() if s not in index_symbols}
     _W["fees"], _W["cash"], _W["end"] = fees, cash, end
+    # One signal per worker: it is pure (fixed frame, per-day cache), so runs can share it.
+    _W["news_signal"] = None if news is None else NewsToneSignal(news)
 
 
 def run_one(spec: RunSpec) -> list[tuple]:
     _, pol_cls = ARCHETYPES[spec.archetype]
-    rec = Recorder(pol_cls(spec.params))
+    if spec.archetype == "news":
+        if _W.get("news_signal") is None:
+            raise ValueError("news archetype needs a news frame (run_grid news=...)")
+        policy = pol_cls(_W["news_signal"], spec.params)
+    else:
+        policy = pol_cls(spec.params)
+    rec = Recorder(policy)
     engine_run(rec, _W["bars"], spec.start, _W["end"], _W["cash"], _W["fees"])
-    return [(spec.run_id, d.symbol, d.day, d.action, float(d.weight)) for d in rec.log]
+    return [(spec.run_id, d.symbol, d.day, d.action, float(d.weight), n) for d, n in rec.log]
 
 
 # ---- driver ------------------------------------------------------------------------------
 
 def run_grid(bars: dict[str, list[Bar]], specs: list[RunSpec], fees: FeeModel,
              cash: float = DEFAULT_CASH, workers: int | None = None,
-             root: Path | str | None = None, label_cfg: LabelConfig | None = None
-             ) -> pl.DataFrame:
+             root: Path | str | None = None, label_cfg: LabelConfig | None = None,
+             news: pl.DataFrame | None = None) -> pl.DataFrame:
     """Run every spec and return the labeled decision table.
 
     With workers > 1 and `root` given, each worker loads bars from `root` itself (cheaper
-    than pickling them); otherwise bars are sent to workers.
+    than pickling them); otherwise bars are sent to workers. `news` (ttm.news.SCHEMA) feeds
+    the news archetype and is required when any spec is a news run.
     """
+    if news is None and any(s.archetype == "news" for s in specs):
+        raise ValueError("news archetype specs need a news frame; pass news= or drop 'news'")
     cfg = label_cfg or LabelConfig()
     end = max(b.day for v in bars.values() for b in v)
     init_args = (None if (root is not None) else bars, str(root) if root else None,
-                 fees, cash, end, cfg.index_symbols)
+                 fees, cash, end, cfg.index_symbols, news)
     workers = workers or os.cpu_count() or 1
     rows: list[tuple] = []
     if workers <= 1 or len(specs) <= 1:
-        _init(bars, None, fees, cash, end, cfg.index_symbols)
+        _init(bars, None, fees, cash, end, cfg.index_symbols, news)
         for s in specs:
             rows.extend(run_one(s))
     else:
@@ -159,7 +183,8 @@ def run_grid(bars: dict[str, list[Bar]], specs: list[RunSpec], fees: FeeModel,
             for part in pool.imap(run_one, specs, chunksize=chunk):
                 rows.extend(part)
     dec = pl.DataFrame(rows, schema={"run_id": pl.Int64, "symbol": pl.Utf8, "day": pl.Date,
-                                     "action": pl.Utf8, "weight": pl.Float64}, orient="row")
+                                     "action": pl.Utf8, "weight": pl.Float64,
+                                     "notional": pl.Float64}, orient="row")
     meta = pl.DataFrame({"run_id": [s.run_id for s in specs],
                          "archetype": [s.archetype for s in specs],
                          "params_id": [s.params_id for s in specs],
@@ -168,7 +193,8 @@ def run_grid(bars: dict[str, list[Bar]], specs: list[RunSpec], fees: FeeModel,
                                 "params_id": pl.Utf8, "start": pl.Date})
     dec = dec.join(meta, on="run_id", how="left", maintain_order="left")
     labeled = label_decisions(dec, bars, fees, cfg)
-    cols = ["run_id", "archetype", "params_id", "start", "symbol", "day", "action", "weight"]
+    cols = ["run_id", "archetype", "params_id", "start", "symbol", "day", "action", "weight",
+            "notional"]
     cols += [f"label_{h}" for h in cfg.horizons] + [f"label_risk_{h}" for h in cfg.horizons]
     cols += ["benchmark"]
     return labeled.select(cols)

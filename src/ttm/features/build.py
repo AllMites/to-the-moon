@@ -137,6 +137,30 @@ def _news(news: pl.DataFrame | None, day: date, as_of: date) -> dict[str, float 
     return out
 
 
+class NewsToneSignal:
+    """`news_signal(symbol, today)` for the news-reactor archetype, built on `news_tone_7`.
+
+    Value: news_tone_7 for decision day `today` (same cutoff and coverage rules as the
+    feature), divided by `scale` and clipped to [-1, 1]. GDELT tone is roughly -10..+10, so
+    the default scale 10 maps it onto the archetype's [-1, 1] thresholds. PH news is
+    market-wide, so the symbol is ignored. None (no action) before coverage, with no news
+    frame, or with no news in the window. Values are cached per day; the frame is fixed.
+    """
+
+    def __init__(self, news: pl.DataFrame | None, scale: float = 10.0):
+        if scale <= 0:
+            raise ValueError("scale must be > 0")
+        self.news = None if news is None else _utc_naive(news)
+        self.scale = scale
+        self._cache: dict[date, float | None] = {}
+
+    def __call__(self, symbol: str, today: date) -> float | None:
+        if today not in self._cache:
+            tone = _news(self.news, today, today)["news_tone_7"]
+            self._cache[today] = None if tone is None else max(-1.0, min(1.0, tone / self.scale))
+        return self._cache[today]
+
+
 def build_features(symbol: str, day: date, as_of: date | None = None, *,
                    root: Path | str | None = None,
                    news: pl.DataFrame | None = None) -> dict[str, float | None]:
