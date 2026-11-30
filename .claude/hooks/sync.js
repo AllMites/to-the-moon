@@ -33,8 +33,19 @@ if (branch === "main") out.push("You are on main. Joseph: make a branch first (`
 
 const lanes = read("roadmap/LANES.md").split("## Status")[1];
 if (lanes) out.push(`Lane status (roadmap/LANES.md):${lanes.trimEnd()}`);
-const human = read("roadmap/HUMAN.md").split("\n").filter((l) => /^\d+\./.test(l)).map((l) => l.slice(0, 110));
-if (human.length) out.push(`Human tasks (roadmap/HUMAN.md):\n${human.join("\n")}`);
+const people = JSON.parse(read("passbox/people.json") || "{}");
+const ident = [sh("git config user.name"), sh("gh api user -q .login")].filter(Boolean).map((x) => x.toLowerCase());
+const me = Object.keys(people).find((k) => people[k].some((a) => ident.includes(a.toLowerCase())));
+const tasks = fs.existsSync("passbox") ? fs.readdirSync("passbox").filter((f) => /^\d{4}-.*\.md$/.test(f)).map((f) => {
+  const fm = {};
+  (read("passbox/" + f).split("---")[1] || "").split(/\r?\n/).forEach((l) => { const m = l.match(/^(\w+):\s*([^#]*)/); if (m) fm[m[1]] = m[2].trim(); });
+  return { f, ...fm };
+}).filter((t) => t.status && t.status !== "done") : [];
+const mine = tasks.filter((t) => t.to === me), others = tasks.filter((t) => t.to !== me);
+const fmt = (t) => `- [${t.status}] ${t.title} (from ${t.from}, passbox/${t.f})`;
+if (mine.length) out.push(`PASSBOX: ${mine.length} open task(s) for ${me}. TELL THE USER AT THE TOP of your first reply and ask which to start:\n${mine.map(fmt).join("\n")}`);
+else if (!me && tasks.length) out.push(`PASSBOX (could not tell who you are; add your git user or GitHub login to passbox/people.json):\n${tasks.map(fmt).join("\n")}`);
+if (me && others.length) out.push(`Passbox, waiting on others:\n${others.map((t) => fmt(t) + ` -> ${t.to}`).join("\n")}`);
 const dec = read("docs/decisions.md").split("\n").filter((l) => /^\d+\./.test(l));
 if (dec.length) out.push(`Latest decision: ${dec[dec.length - 1].slice(0, 160)}`);
 out.push("Rules: read CLAUDE.md; append new decisions to docs/decisions.md; update roadmap/LANES.md status; commit and push at the end.");
