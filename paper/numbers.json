@@ -145,7 +145,7 @@
   },
   "news_sources": {
     "note": "data/news.parquet; docs/news-coverage.md",
-    "value": "GDELT 2 Global Knowledge Graph, Philippines-located records from 12,574 distinct outlet domains (largest: philstar.com (41,004), manilatimes.net (19,024), inquirer.net (12,364), sunstar.com.ph (6,632), mb.com.ph (4,958)); a thin daily sample, not all Philippines news: for each calendar day the 00:00, 12:00 and 18:00 UTC 15-minute slots, all before the PSE open, about 3.1 percent of slots, with missing slots left as gaps (sampling rule in docs/news-coverage.md)"
+    "value": "GDELT 2 Global Knowledge Graph, Philippines-located records from 12,574 distinct outlet domains (largest: philstar.com (41,004), manilatimes.net (19,024), inquirer.net (12,364), sunstar.com.ph (6,632), mb.com.ph (4,958)); a thin daily sample, not all Philippines news: for each calendar day the 00:00, 12:00 and 18:00 UTC 15-minute slots, each before the next PSE open (01:30 UTC), about 3.1 percent of slots, with missing slots left as gaps (sampling rule in docs/news-coverage.md)"
   },
   "news_start": {
     "note": "earliest published_at in news.parquet",
@@ -212,8 +212,8 @@
     "value": null
   },
   "top_features": {
-    "note": "mean share of LightGBM gain over 16 walk-forward folds, rank_ and raw columns of a feature summed; gain only, no SHAP (fig07)",
-    "value": "xr_dd_252 (14.6%), xr_vol_63 (12.7%), dd_252 (10.5%), cpi_yoy (8.1%), xr_mom_252 (7.3%)"
+    "note": "mean share of LightGBM gain over 16 walk-forward folds, a feature's raw column and its cross-sectional rank copy (xr_) summed; gain only, no SHAP (fig07)",
+    "value": "dd_252 (25.1%), vol_63 (15.5%), mom_252 (8.3%), cpi_yoy (8.1%), mom_63 (7.5%)"
   },
   "worst_archetype": {
     "note": "lowest mean 1y excess return times target weight per decision",
