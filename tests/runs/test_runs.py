@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 from datetime import date, datetime, timedelta
 
 import polars as pl
@@ -190,6 +192,18 @@ def test_cli_fixture(tmp_path, capsys):
     assert w.columns == ["symbol", "last_day", "data_end", "kind", "detail"]
     assert t["benchmark"].unique().to_list() == ["equal_weight"]
     assert "6 runs" in capsys.readouterr().out
+    s = json.loads((tmp_path / "runs.summary.json").read_text())  # beside the table
+    assert s["n_decisions"] == t.height and s["n_runs"] == t["run_id"].n_unique()
+    assert s["n_executed"] == int(t["executed"].sum())
+    assert s["executed_share"] == pytest.approx(executed_share(t))
+    for a, share in s["executed_share_by_archetype"].items():
+        assert share == pytest.approx(executed_share(t.filter(pl.col("archetype") == a)))
+    assert set(s["executed_share_by_archetype"]) == set(t["archetype"])
+    for h in ("1y", "10y"):
+        nl = s["null_label_share"][h]
+        assert nl["all"] == pytest.approx(t[f"label_{h}"].is_null().mean())
+        assert 0 <= nl["executed"] <= 1
+    assert set(s["by_archetype"]) == set(t["archetype"])
 
 
 

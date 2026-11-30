@@ -1,11 +1,13 @@
 """python -m ttm.runs [--fixture|--real] --out data/runs.parquet
 
 --fixture builds the synthetic dataset in a temp dir; --real reads the store (TTM_DATA_DIR or
-data/). Real prices start 2009-08, so label_10y is null for decisions after about 2015-2016.
+data/). Both also write <out>.warnings.parquet and <out>.summary.json (executed share by
+archetype, null-label shares by horizon, counts). Real prices start 2009-08, so label_10y is null for decisions after about 2015-2016.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import tempfile
 import time
@@ -39,6 +41,34 @@ def thin_params(specs: list, k: int) -> list:
         n = min(k, len(ps))
         keep |= {(arch, ps[round(i * (len(ps) - 1) / max(n - 1, 1))]) for i in range(n)}
     return [sp for sp in specs if (sp.archetype, sp.params_id) in keep]
+
+
+def _share(num: int, den: int) -> float | None:
+    return None if den == 0 else num / den
+
+
+def run_summary(table: pl.DataFrame) -> dict:
+    """Numbers for the paper: executed share by archetype, null-label shares by horizon, counts.
+
+    null_label_share: share of decisions with a null label, over all decisions and over the
+    executed ones (skipped orders are always unlabeled, so the executed view is the honest one).
+    """
+    def block(t: pl.DataFrame) -> dict:
+        ex = t.filter(pl.col("executed"))
+        return {
+            "n_decisions": t.height, "n_executed": ex.height,
+            "executed_share": _share(ex.height, t.height),
+            "null_label_share": {h: {
+                "all": _share(int(t[f"label_{h}"].is_null().sum()), t.height),
+                "executed": _share(int(ex[f"label_{h}"].is_null().sum()), ex.height)}
+                for h in ("1y", "10y")},
+        }
+    by = {a: block(table.filter(pl.col("archetype") == a))
+          for a in sorted(table["archetype"].unique().to_list())}
+    return {**block(table),
+            "n_runs": table["run_id"].n_unique(), "n_symbols": table["symbol"].n_unique(),
+            "by_archetype": by,
+            "executed_share_by_archetype": {a: b["executed_share"] for a, b in by.items()}}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -95,6 +125,8 @@ def main(argv: list[str] | None = None) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     table.write_parquet(out)
     warns.write_parquet(out.with_name(out.stem + ".warnings.parquet"))
+    out.with_name(out.stem + ".summary.json").write_text(
+        json.dumps(run_summary(table), indent=2) + "\n")
     for r in warns.iter_rows(named=True):
         print(f"warning: {r['detail']}", file=sys.stderr)
     n10 = table["label_10y"].is_not_null().sum()
