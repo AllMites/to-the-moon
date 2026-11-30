@@ -2,7 +2,7 @@
 
 Writes columns symbol, day, fold_year, p_out_1y, p_out_10y (null if no 10y fold),
 model_weight, model_action ('buy'|'sell'|'hold'), plus <out>.meta.json with per-fold training
-counts. --fixture builds the synthetic dataset in a temp dir; --real reads the store.
+counts and training base rates. --fixture builds the synthetic dataset in a temp dir; --real reads the store.
 """
 from __future__ import annotations
 
@@ -30,7 +30,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", default="data/predictions.parquet")
     ap.add_argument("--news", default=None, help="news parquet for news features")
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--sizing", choices=["kelly", "vol"], default="kelly")
+    ap.add_argument("--sizing", choices=["edge", "rank"], default="edge",
+                    help="edge: size on p minus the fold's training base rate (default); "
+                         "rank: top-q of p per day")
+    ap.add_argument("--sizer", choices=["kelly", "vol"], default="kelly",
+                    help="weight rule on edge for --sizing edge")
     ap.add_argument("--train-every", type=int, default=5, help="trading days between train rows")
     ap.add_argument("--predict-every", type=int, default=1)
     ap.add_argument("--embargo-days", type=int, default=EMBARGO_DAYS)
@@ -47,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
         news = pl.read_parquet(a.news) if a.news else None
         data = build_dataset(bars, r, news=news, train_every=a.train_every,
                              predict_every=a.predict_every)
-        pred, meta = walk_forward(data, seed=a.seed, sizing=a.sizing,
+        pred, meta = walk_forward(data, seed=a.seed, sizing=a.sizing, sizer=a.sizer,
                                   embargo_days=a.embargo_days)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -58,6 +62,12 @@ def main(argv: list[str] | None = None) -> int:
     n10 = sum(f["p10y"] for f in meta["folds"])
     print(f"{len(fitted)} folds {fitted[:1]}..{fitted[-1:]}, 10y folds {n10}, "
           f"{pred.height} rows, {time.perf_counter() - t0:.1f}s -> {out}")
+    bases = [f["base_rate_1y"] for f in meta["folds"] if f["fitted"]]
+    if bases:
+        print(f"1y training base rate {min(bases):.3f}..{max(bases):.3f}")
+    for m, r in meta["sizing_report"].items():
+        print(f"sizing {m}{' (written)' if m == a.sizing else ''}: buy {r['share_buy']:.1%} "
+              f"sell {r['share_sell']:.1%} hold {r['share_hold']:.1%}")
     return 0
 
 

@@ -1,3 +1,4 @@
+import json
 import shutil
 from datetime import date, timedelta
 
@@ -12,11 +13,15 @@ from ttm.model import (
     OUT_SCHEMA,
     LeakError,
     action,
+    apply_sizing,
     build_dataset,
     check_features,
+    edge_action,
     fit_predict,
+    kelly_edge_weight,
     kelly_weight,
     purge,
+    rank_sizing,
     validate_split,
     vol_target_weight,
     walk_forward,
@@ -216,6 +221,63 @@ def test_sizing_edges_and_actions():
         kelly_weight(1.5)
 
 
+def test_edge_kelly_prices_bet_at_base_rate():
+    # fraction * (p - base) / (1 - base): 0.25 * 0.18 / 0.88
+    assert kelly_edge_weight(0.30, 0.12) == pytest.approx(0.25 * 0.18 / 0.88)
+    assert kelly_edge_weight(0.12, 0.12) == 0 and kelly_edge_weight(0.05, 0.12) == 0
+    assert kelly_edge_weight(0.7, 0.5) == pytest.approx(kelly_weight(0.7))
+    assert vol_target_weight(0.56, None, base=0.12) == pytest.approx(0.5)
+    assert edge_action(0.15, 0.12) == "buy" and edge_action(0.09, 0.12) == "sell"
+    assert edge_action(0.13, 0.12) == "hold"
+
+
+def _sized_frame(ps, base, day=date(2020, 1, 2)):
+    return pl.DataFrame({"symbol": [f"S{i}" for i in range(len(ps))], "day": [day] * len(ps),
+                         "p_out_1y": ps, "vol_63": [0.2] * len(ps),
+                         "base_rate_1y": [base] * len(ps)})
+
+
+def test_edge_sizing_acts_below_half():
+    """Base rate 0.12: p = 0.3 is a large edge and must buy, though p < 0.5 (the old rule
+    needed p > 0.6 and held); p below the base rate sells at weight 0."""
+    out = apply_sizing(_sized_frame([0.30, 0.05, 0.125], 0.12), "edge")
+    assert out["model_action"].to_list() == ["buy", "sell", "hold"]
+    w = out["model_weight"].to_list()
+    assert w[0] == pytest.approx(0.25 * 0.18 / 0.88) and w[1] == 0
+
+
+def test_rank_sizing_top_q_per_day():
+    a = _sized_frame([0.1, 0.5, 0.3, 0.2, 0.4], 0.12)
+    b = _sized_frame([0.9, 0.8], 0.12, day=date(2020, 1, 3))
+    out = rank_sizing(pl.concat([a, b]), q=0.2).sort("day", "symbol")
+    assert out["model_action"].to_list() == ["sell", "buy", "hold", "hold", "hold",
+                                             "buy", "sell"]
+    assert out["model_weight"].to_list() == [0, 1, 0, 0, 0, 1, 0]
+    six = rank_sizing(_sized_frame([0.1, 0.2, 0.3, 0.4, 0.5, 0.6], 0.12), q=0.2)
+    assert six.filter(pl.col("model_action") == "buy")["model_weight"].to_list() == [0.5, 0.5]
+
+
+def test_meta_base_rate_from_train_labels_per_fold(data, wf):
+    from ttm.model.split import walk_forward_train
+    _, meta = wf
+    for f in meta["folds"]:
+        if f["fitted"]:
+            tr = walk_forward_train(data.rows, "1y", f["test_year"])
+            assert f["base_rate_1y"] == pytest.approx(tr["y_1y"].cast(pl.Float64).mean())
+    assert set(meta["sizing_report"]) == {"edge", "rank"}
+    assert meta["sizing"] == "edge"
+
+
+def test_walk_forward_rank_option(data, wf):
+    pred, _ = walk_forward(data, seed=0, sizing="rank")
+    assert pred.schema == pl.Schema(OUT_SCHEMA)
+    assert pred["p_out_1y"].equals(wf[0]["p_out_1y"])
+    day = pred.filter(pl.col("day") == pred["day"].max())
+    assert day.filter(pl.col("model_action") == "buy").height >= 1
+    with pytest.raises(ValueError):
+        walk_forward(data, sizing="kelly")
+
+
 # --- CLI -----------------------------------------------------------------------------------
 
 def test_cli_fixture_end_to_end(tmp_path):
@@ -223,4 +285,8 @@ def test_cli_fixture_end_to_end(tmp_path):
     assert main(["--fixture", "--out", str(out), "--predict-every", "5"]) == 0
     df = pl.read_parquet(out)
     assert df.columns == list(OUT_SCHEMA) and df.height > 0
-    assert (tmp_path / "pred.meta.json").exists()
+    meta = json.loads((tmp_path / "pred.meta.json").read_text())
+    assert all(f["base_rate_1y"] is not None for f in meta["folds"] if f["fitted"])
+    assert df["model_action"].value_counts().height > 1  # acts, not hold everywhere
+    assert main(["--fixture", "--out", str(out), "--predict-every", "5",
+                 "--sizing", "rank"]) == 0
