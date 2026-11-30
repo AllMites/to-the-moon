@@ -10,11 +10,11 @@ from ttm.contracts import Bar
 from ttm.data import fixtures
 from ttm.engine import FeeModel
 from ttm.features import NewsToneSignal
-from ttm.runs import RunSpec, build_specs, default_specs, load_all, quarter_starts, run_grid
+from ttm.runs import RunSpec, build_specs, default_specs, executed_share, load_all, quarter_starts, run_grid
 from ttm.runs.__main__ import main
 
 COLUMNS = ["run_id", "archetype", "params_id", "start", "symbol", "day", "action", "weight",
-           "notional", "label_1y", "label_10y", "label_risk_1y", "label_risk_10y", "benchmark"]
+           "notional", "executed", "label_1y", "label_10y", "label_risk_1y", "label_risk_10y", "benchmark"]
 
 
 def _news(tone_of=lambda ts: 0.0, start=datetime(2012, 1, 1), end=datetime(2021, 1, 1)):
@@ -181,3 +181,22 @@ def test_cli_fixture(tmp_path, capsys):
     assert t["benchmark"].unique().to_list() == ["EW"]
     assert "6 runs" in capsys.readouterr().out
 
+
+
+def test_skipped_orders_are_flagged_and_unlabeled():
+    days = [d for d in (date(2010, 1, 4) + timedelta(days=i) for i in range(3 * 366))
+            if d.weekday() < 5]
+    start = date(2010, 3, 1)
+    x = _series("X", days, lambda d: 100.0 if d <= start else 150.0)
+    psei = _series("PSEI", days, lambda d: 1000.0 if d <= start else 1100.0)
+    spec = RunSpec(0, "buyhold", BuyHoldParams(), "n_names=0;seed=0", start)
+    fees = FeeModel(0.0025, 20.0, 0.12, 0.00005, 0.0001, 0.001, min_order_value=50_000.0)
+    ok = run_grid({"X": x, "PSEI": psei}, [spec], fees, workers=1)
+    assert ok["executed"].to_list() == [True] and executed_share(ok) == 1.0
+    small = run_grid({"X": x, "PSEI": psei}, [spec], fees, cash=10_000.0, workers=1)
+    assert small.height > 0                        # kept in the table for audit
+    assert not small["executed"].any()             # engine skipped them: below min order value
+    assert small["label_1y"].null_count() == small.height
+    assert small["label_risk_1y"].null_count() == small.height
+    assert executed_share(small) == 0.0
+    assert executed_share(pl.concat([ok, small])) == pytest.approx(1 / (1 + small.height))

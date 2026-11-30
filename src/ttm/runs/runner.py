@@ -3,7 +3,8 @@
 Output (one row per buy/sell decision; "hold" decisions are no-ops in the engine and are
 not recorded): run_id, archetype, params_id, start, symbol, day, action, weight, notional
 (PHP traded: portfolio value x |weight change| at the decision close; label fees scale with
-it), label_1y, label_10y, label_risk_1y, label_risk_10y, benchmark.
+it), executed (the engine filled it; False for orders it skipped, whose labels are null),
+label_1y, label_10y, label_risk_1y, label_risk_10y, benchmark.
 
 Labels come from `ttm.labels` (see its docstring for the definition). They are computed in
 the parent process from the full price history, after all runs finish; the policies inside
@@ -149,8 +150,44 @@ def run_one(spec: RunSpec) -> list[tuple]:
     else:
         policy = pol_cls(spec.params)
     rec = Recorder(policy)
-    engine_run(rec, _W["bars"], spec.start, _W["end"], _W["cash"], _W["fees"])
-    return [(spec.run_id, d.symbol, d.day, d.action, float(d.weight), n) for d, n in rec.log]
+    res = engine_run(rec, _W["bars"], spec.start, _W["end"], _W["cash"], _W["fees"])
+    flags = executed_flags(rec.log, res)
+    return [(spec.run_id, d.symbol, d.day, d.action, float(d.weight), n, ok)
+            for (d, n), ok in zip(rec.log, flags, strict=True)]
+
+
+def executed_flags(log: list[tuple[Decision, float]], res: Any) -> list[bool]:
+    """True per logged decision when the engine filled it (a policy trade on the next fill day).
+
+    A decision fills at the next open of its symbol; it is pending until then and a newer
+    decision on the same symbol replaces it. So decision i can only be filled on a day in
+    (its day, the symbol's next decision day]. Orders in `res.skipped` (below the minimum
+    order value, fees above proceeds) never produce a trade and so are False, as are orders
+    that were replaced or that the delisting liquidation pre-empted.
+    """
+    fills: dict[tuple[str, str], list[date]] = {}
+    for t in res.trades:
+        if t.reason == "policy":
+            fills.setdefault((t.symbol, t.side), []).append(t.day)
+    nxt: dict[int, date | None] = {}
+    last: dict[str, date] = {}
+    for i in range(len(log) - 1, -1, -1):
+        d = log[i][0]
+        nxt[i] = last.get(d.symbol)
+        last[d.symbol] = d.day
+    out = []
+    for i, (d, _) in enumerate(log):
+        hi = nxt[i]
+        out.append(any(d.day < f and (hi is None or f <= hi)
+                       for f in fills.get((d.symbol, d.action), ())))
+    return out
+
+
+def executed_share(table: pl.DataFrame) -> float:
+    """Share of recorded decisions the engine actually executed (NaN for an empty table)."""
+    if table.height == 0:
+        return float("nan")
+    return float(table["executed"].sum()) / table.height
 
 
 # ---- driver ------------------------------------------------------------------------------
@@ -184,7 +221,7 @@ def run_grid(bars: dict[str, list[Bar]], specs: list[RunSpec], fees: FeeModel,
                 rows.extend(part)
     dec = pl.DataFrame(rows, schema={"run_id": pl.Int64, "symbol": pl.Utf8, "day": pl.Date,
                                      "action": pl.Utf8, "weight": pl.Float64,
-                                     "notional": pl.Float64}, orient="row")
+                                     "notional": pl.Float64, "executed": pl.Boolean}, orient="row")
     meta = pl.DataFrame({"run_id": [s.run_id for s in specs],
                          "archetype": [s.archetype for s in specs],
                          "params_id": [s.params_id for s in specs],
@@ -194,10 +231,12 @@ def run_grid(bars: dict[str, list[Bar]], specs: list[RunSpec], fees: FeeModel,
     dec = dec.join(meta, on="run_id", how="left", maintain_order="left")
     labeled = label_decisions(dec, bars, fees, cfg)
     cols = ["run_id", "archetype", "params_id", "start", "symbol", "day", "action", "weight",
-            "notional"]
-    cols += [f"label_{h}" for h in cfg.horizons] + [f"label_risk_{h}" for h in cfg.horizons]
-    cols += ["benchmark"]
-    return labeled.select(cols)
+            "notional", "executed"]
+    lab = [f"label_{h}" for h in cfg.horizons] + [f"label_risk_{h}" for h in cfg.horizons]
+    # Skipped decisions stay for audit but are not decisions to learn from: null labels.
+    labeled = labeled.with_columns([pl.when(pl.col("executed")).then(pl.col(c)).alias(c)
+                                    for c in lab])
+    return labeled.select(cols + lab + ["benchmark"])
 
 
 def default_specs(bars: dict[str, list[Bar]], archetypes: tuple[str, ...] = DEFAULT_ARCHETYPES,
@@ -214,4 +253,4 @@ def default_specs(bars: dict[str, list[Bar]], archetypes: tuple[str, ...] = DEFA
 
 
 __all__ = ["DEFAULT_ARCHETYPES", "Recorder", "RunSpec", "build_specs", "default_specs",
-           "load_all", "load_fees", "params_id", "quarter_starts", "run_grid", "run_one"]
+           "executed_flags", "executed_share", "load_all", "load_fees", "params_id", "quarter_starts", "run_grid", "run_one"]
