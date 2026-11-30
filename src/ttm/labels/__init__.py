@@ -6,7 +6,9 @@ from ttm.labels.outcome import (
     benchmark_returns,
     label_decisions,
     label_pairs,
+    stopped_trading_warnings,
 )
 
 __all__ = ["HORIZONS", "INDEX_SYMBOLS", "LabelConfig", "benchmark_returns", "label_decisions",
-           "label_pairs"]
+           "label_pairs",
+           "stopped_trading_warnings"]

@@ -18,7 +18,7 @@ from ttm.data import fixtures, store
 from ttm.engine import load_fees
 from ttm.labels import LabelConfig
 from ttm.news import load_news
-from ttm.runs.runner import DEFAULT_ARCHETYPES, DEFAULT_CASH, default_specs, load_all, run_grid
+from ttm.runs.runner import DEFAULT_ARCHETYPES, DEFAULT_CASH, default_specs, load_all, run_grid, run_warnings
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -63,11 +63,15 @@ def main(argv: list[str] | None = None) -> int:
         specs = default_specs(bars, archetypes, a.seed, a.every_months)
         if a.limit is not None:
             specs = specs[: a.limit]
-        table = run_grid(bars, specs, load_fees(a.fees), a.cash, a.workers, root,
-                         LabelConfig(benchmark=a.benchmark), news)
+        cfg = LabelConfig(benchmark=a.benchmark)
+        table = run_grid(bars, specs, load_fees(a.fees), a.cash, a.workers, root, cfg, news)
+        warns = run_warnings(bars, cfg)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     table.write_parquet(out)
+    warns.write_parquet(out.with_name(out.stem + ".warnings.parquet"))
+    for r in warns.iter_rows(named=True):
+        print(f"warning: {r['detail']}", file=sys.stderr)
     n10 = table["label_10y"].is_not_null().sum()
     n1 = table["label_1y"].is_not_null().sum()
     print(f"{len(specs)} runs, {table.height} decisions, label_1y {n1}, label_10y {n10}, "

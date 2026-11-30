@@ -10,7 +10,13 @@ import pytest
 from ttm.contracts import Bar
 from ttm.data import fixtures, store
 from ttm.engine import FeeModel
-from ttm.labels import LabelConfig, benchmark_returns, label_decisions, label_pairs
+from ttm.labels import (
+    LabelConfig,
+    benchmark_returns,
+    label_decisions,
+    label_pairs,
+    stopped_trading_warnings,
+)
 from ttm.labels.outcome import add_years
 
 PSE_FEES = FeeModel(commission_rate=0.0025, commission_minimum=20.0, vat_rate=0.12,
@@ -176,6 +182,29 @@ def test_delisted_name_force_liquidated_then_cash(fixture_bars):
     assert last.day < fixtures.DELISTED["DDD"]
     assert lab["ret_1y"] == pytest.approx(last.close / ddd[0].open - 1)
     assert lab["label_1y"] == pytest.approx(lab["ret_1y"] - lab["bench_1y"])
+
+
+def test_stop_without_delisting_exits_at_last_close_and_warns():
+    days = weekdays(date(2010, 1, 4), date(2012, 6, 29))
+    stop = date(2010, 9, 30)
+
+    def closes(d):
+        return 100.0 if d <= date(2010, 3, 1) else 130.0
+
+    x = series("X", [d for d in days if d <= stop], closes)  # no delisted_on
+    y = series("Y", days, lambda d: 50.0)
+    psei = series("PSEI", days, lambda d: 1000.0 if d <= date(2010, 3, 1) else 1100.0)
+    bars = {"X": x, "Y": y, "PSEI": psei}
+    lab = label_pairs([("X", date(2010, 3, 1))], bars, FeeModel.zero(), ONE_Y).row(0, named=True)
+    assert lab["ret_1y"] == pytest.approx(0.30)  # exit at the last close, cash after
+    assert lab["label_1y"] == pytest.approx(0.30 - 0.10)
+    w = stopped_trading_warnings(bars)
+    assert w["symbol"].to_list() == ["X"]        # not Y (still trading), not PSEI
+    assert w["last_day"].to_list() == [stop]
+    assert w["kind"].to_list() == ["stopped_trading_no_delisting"]
+    # a properly delisted name is not flagged
+    bars["X"] = series("X", [d for d in days if d <= stop], closes, delisted_on=stop)
+    assert stopped_trading_warnings(bars).height == 0
 
 
 def test_equal_weight_benchmark_hand_computed():

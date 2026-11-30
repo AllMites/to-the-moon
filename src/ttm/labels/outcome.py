@@ -63,6 +63,7 @@ class LabelConfig:
     notional: float = 100_000.0  # PHP per trade, sets how much the commission minimum bites
     min_obs: int = 20            # minimum window days for the risk-adjusted variant
     index_symbols: tuple[str, ...] = INDEX_SYMBOLS  # never part of the EW universe
+    stale_days: int = 30         # no bar this long before the data ends = stopped trading
 
 
 def add_years(d: date, years: int) -> date:
@@ -83,6 +84,34 @@ def resolve_benchmark(bars_by_symbol: dict[str, list[Bar]], cfg: LabelConfig) ->
     if not bars_by_symbol.get(cfg.benchmark):
         raise KeyError(f"benchmark symbol {cfg.benchmark!r} has no bars")
     return cfg.benchmark
+
+
+def stopped_trading_warnings(bars_by_symbol: dict[str, list[Bar]],
+                             cfg: LabelConfig | None = None) -> pl.DataFrame:
+    """One row per non-index symbol that stops trading without a `delisted_on`.
+
+    Its last bar is more than `cfg.stale_days` calendar days before the last day of the
+    data. The labels already treat it as an exit at its last close (proceeds sit in cash),
+    the same as a delisting; this flags it so the data gap is visible instead of silent.
+    Columns: symbol, last_day, data_end, kind, detail.
+    """
+    cfg = cfg or LabelConfig()
+    schema = {"symbol": pl.Utf8, "last_day": pl.Date, "data_end": pl.Date, "kind": pl.Utf8,
+              "detail": pl.Utf8}
+    live = {s: b for s, b in bars_by_symbol.items() if b}
+    if not live:
+        return pl.DataFrame(schema=schema)
+    end = max(b.day for v in live.values() for b in v)
+    rows = []
+    for s in sorted(live):
+        if s in cfg.index_symbols or any(b.delisted_on is not None for b in live[s]):
+            continue
+        last = max(b.day for b in live[s])
+        if (end - last).days > cfg.stale_days:
+            rows.append({"symbol": s, "last_day": last, "data_end": end,
+                         "kind": "stopped_trading_no_delisting",
+                         "detail": f"{s}: last bar {last}, no delisted_on; exit at last close"})
+    return pl.DataFrame(rows, schema=schema)
 
 
 def _calendar(bars_by_symbol: dict[str, list[Bar]]) -> np.ndarray:

@@ -178,6 +178,8 @@ def test_cli_fixture(tmp_path, capsys):
                  "--benchmark", "EW"]) == 0
     t = pl.read_parquet(out)
     assert t.columns == COLUMNS and t.height > 0
+    w = pl.read_parquet(tmp_path / "runs.warnings.parquet")  # beside the table
+    assert w.columns == ["symbol", "last_day", "data_end", "kind", "detail"]
     assert t["benchmark"].unique().to_list() == ["EW"]
     assert "6 runs" in capsys.readouterr().out
 

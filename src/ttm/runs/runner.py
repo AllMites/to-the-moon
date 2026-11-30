@@ -42,7 +42,12 @@ from ttm.data import store
 from ttm.engine import FeeModel, load_fees
 from ttm.engine import run as engine_run
 from ttm.features import NewsToneSignal
-from ttm.labels import INDEX_SYMBOLS, LabelConfig, label_decisions
+from ttm.labels import (
+    INDEX_SYMBOLS,
+    LabelConfig,
+    label_decisions,
+    stopped_trading_warnings,
+)
 
 DEFAULT_ARCHETYPES = ("momentum", "disposition", "dca", "buyhold", "news")
 DEFAULT_CASH = 1_000_000.0
@@ -239,6 +244,16 @@ def run_grid(bars: dict[str, list[Bar]], specs: list[RunSpec], fees: FeeModel,
     return labeled.select(cols + lab + ["benchmark"])
 
 
+def run_warnings(bars: dict[str, list[Bar]], label_cfg: LabelConfig | None = None
+                 ) -> pl.DataFrame:
+    """Run-log warnings for the data behind a run table (see `stopped_trading_warnings`).
+
+    Names that stop trading without `delisted_on` exit at their last close in the labels;
+    each gets a row here. `python -m ttm.runs` writes it beside the table.
+    """
+    return stopped_trading_warnings(bars, label_cfg)
+
+
 def default_specs(bars: dict[str, list[Bar]], archetypes: tuple[str, ...] = DEFAULT_ARCHETYPES,
                   seed: int = 0, every_months: int = 3,
                   index_symbols: tuple[str, ...] = INDEX_SYMBOLS) -> list[RunSpec]:
@@ -253,4 +268,4 @@ def default_specs(bars: dict[str, list[Bar]], archetypes: tuple[str, ...] = DEFA
 
 
 __all__ = ["DEFAULT_ARCHETYPES", "Recorder", "RunSpec", "build_specs", "default_specs",
-           "executed_flags", "executed_share", "load_all", "load_fees", "params_id", "quarter_starts", "run_grid", "run_one"]
+           "executed_flags", "executed_share", "load_all", "load_fees", "params_id", "quarter_starts", "run_grid", "run_one", "run_warnings"]
