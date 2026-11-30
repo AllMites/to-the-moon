@@ -10,21 +10,21 @@ from __future__ import annotations
 import io
 import time
 import zipfile
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.request import Request, urlopen
 
 import polars as pl
 
 SCHEMA = {
-    "published_at": pl.Datetime("us"),
+    "published_at": pl.Datetime("us", "UTC"),
     "source": pl.String,
     "tone": pl.Float64,
     "goldstein": pl.Float64,
     "themes": pl.String,  # ";"-separated theme codes
 }
 FIXTURE = Path(__file__).parent / "fixtures" / "ph_news_fixture.csv"
-GDELT_V2_START = datetime(2015, 2, 18, 23, 0)
+GDELT_V2_START = datetime(2015, 2, 18, 23, 0, tzinfo=UTC)
 GDELT_BASE = "https://data.gdeltproject.org/gdeltv2/"
 USER_AGENT = "ttm-research (academic, polite, low rate)"
 PH_FIPS = "#RP#"  # GDELT uses FIPS 10-4 country codes; Philippines = RP
@@ -34,13 +34,18 @@ class NewsUnavailable(RuntimeError):
     """Source could not be read. Callers must treat as missing data, never as zero news."""
 
 
+def _utc(t: datetime) -> datetime:
+    """Convert to UTC. A naive datetime is treated as already UTC (documented rule)."""
+    return t.replace(tzinfo=UTC) if t.tzinfo is None else t.astimezone(UTC)
+
+
 def _empty() -> pl.DataFrame:
     return pl.DataFrame(schema=SCHEMA)
 
 
 def _fixture() -> pl.DataFrame:
     df = pl.read_csv(FIXTURE, schema_overrides={"published_at": pl.String})
-    df = df.with_columns(pl.col("published_at").str.to_datetime("%Y-%m-%dT%H:%M:%S"))
+    df = df.with_columns(pl.col("published_at").str.to_datetime("%Y-%m-%dT%H:%M:%S", time_unit="us", time_zone="UTC"))
     return df.select(list(SCHEMA)).cast(SCHEMA)
 
 
@@ -70,7 +75,7 @@ def parse_gkg2(raw_tsv: str) -> pl.DataFrame:
         if len(f) < 16 or PH_FIPS not in f[10]:
             continue
         try:
-            ts = datetime.strptime(f[1], "%Y%m%d%H%M%S")
+            ts = datetime.strptime(f[1], "%Y%m%d%H%M%S").replace(tzinfo=UTC)
             tone = float(f[15].split(",")[0])
         except ValueError:
             continue
@@ -100,10 +105,13 @@ def load_news(
 ) -> pl.DataFrame:
     """Rows with start <= published_at <= min(end, as_of), sorted by published_at.
 
+    Returns published_at as tz-aware UTC. start, end and as_of are converted to UTC
+    first; a naive datetime is treated as UTC (decision 11: Manila inputs convert at the edge).
     published_at is the true publish/ingest time of the item, never the event date.
     For GDELT it is the 15-minute batch stamp (an upper bound on publication, so a row
     is never visible earlier than it was knowable).
     """
+    start, end, as_of = _utc(start), _utc(end), _utc(as_of)
     cutoff = min(end, as_of)
     if source == "fixture":
         df = _fixture()
