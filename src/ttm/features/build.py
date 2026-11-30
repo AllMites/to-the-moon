@@ -68,6 +68,26 @@ def _market_arrays(close: np.ndarray, vol: np.ndarray) -> dict[str, float | None
     return out
 
 
+def _seg_ids(close: np.ndarray) -> np.ndarray:
+    """In-memory twin of ttm.data.store.classify's segment numbering (decision 21).
+
+    `close` is one symbol's newest-revision closes known at a query as_of, in day order.
+    A move beyond BREAK_THRESHOLD cuts the series unless the next bar reverses it (a bad
+    print) or no next bar is known yet; returns 0, 1, ... per bar.
+    """
+    n = len(close)
+    if n < 2:
+        return np.zeros(n, dtype=np.int64)
+    jump = np.zeros(n, dtype=bool)
+    jump[1:] = np.abs(close[1:] / close[:-1] - 1) > store.BREAK_THRESHOLD
+    reverts = np.zeros(n, dtype=bool)
+    reverts[1:-1] = np.abs(close[2:] / close[:-2] - 1) <= store.BREAK_THRESHOLD
+    spike = jump & reverts
+    known = np.r_[np.ones(n - 1, dtype=bool), False]  # a next bar exists
+    brk = jump & ~spike & known & ~np.r_[False, spike[:-1]]
+    return np.cumsum(brk)
+
+
 def _at(points: list, ref: date) -> float | None:
     """Value of the newest point whose period <= ref (points sorted by period)."""
     val = None
@@ -198,23 +218,28 @@ def feature_table(symbols: list[str], days: list[date], as_of: date | None = Non
                    **_news(news_n, d, qs[d])} for d in days}
     # Rows with a non-positive open or close are not prices (ttm.labels.drop_invalid_bars).
     bars_df = store._read(r, store.BARS, store.BAR_SCHEMA).filter(
-        (pl.col("open") > 0) & (pl.col("close") > 0))
+        pl.all_horizontal(pl.col(c) > 0 for c in ("open", "high", "low", "close")))
     rows = []
     arrays: dict[str, tuple[np.ndarray, ...]] = {}
     for s in sorted(symbols):
-        if s not in arrays:  # load once per symbol; duplicates in `symbols` reuse it
-            b = bars_df.filter(pl.col("symbol") == s).sort(["day", "as_of"])
-            arrays[s] = (np.array([x.toordinal() for x in b["day"].to_list()], dtype=np.int64),
+        base = store.base_symbol(s)
+        seg_n = int(s.split(store.SEGMENT_SEP, 1)[1]) - 1 if s != base else 0
+        if base not in arrays:  # load once per symbol; duplicates in `symbols` reuse it
+            b = bars_df.filter(pl.col("symbol") == base).sort(["day", "as_of"])
+            arrays[base] = (np.array([x.toordinal() for x in b["day"].to_list()], dtype=np.int64),
                          np.array([x.toordinal() for x in b["as_of"].to_list()], dtype=np.int64),
                          b["close"].to_numpy().astype(float),
                          b["volume"].to_numpy().astype(float))
-        b_day, b_asof, b_close, b_vol = arrays[s]
+        b_day, b_asof, b_close, b_vol = arrays[base]
         for d in days:
             lo = np.searchsorted(b_day, (d - timedelta(days=LOOKBACK_DAYS)).toordinal())
             hi = np.searchsorted(b_day, d.toordinal(), side="right")
             idx = np.arange(lo, hi)[b_asof[lo:hi] <= qs[d].toordinal()]
             # newest revision per day: rows are sorted by (day, as_of), keep each day's last
             idx = idx[np.r_[b_day[idx][1:] != b_day[idx][:-1], True]] if len(idx) else idx
+            # decision 21: never look across a corporate-action break; keep only the
+            # symbol's own segment (`SYM`, `SYM#2`, ...) of the bars known at q
+            idx = idx[_seg_ids(b_close[idx]) == seg_n]
             rows.append({"symbol": s, "day": d,
                          **_market_arrays(b_close[idx], b_vol[idx]), **per_day[d]})
     schema = {"symbol": pl.Utf8, "day": pl.Date, **dict.fromkeys(FEATURES, pl.Float64)}

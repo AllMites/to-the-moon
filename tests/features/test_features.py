@@ -187,3 +187,28 @@ def test_jev_off_by_default(monkeypatch):
     monkeypatch.setenv("TTM_JEV_API_KEY", "x")
     with pytest.raises(NotImplementedError):
         JevFeatures(["q"]).score(pl.DataFrame())
+
+
+def test_feature_table_never_looks_across_a_corporate_action_break(root, tmp_path):
+    """A 100x jump (decision 21) starts segment AAA#2; its long-window features stay null."""
+    dst = tmp_path / "brk"
+    dst.mkdir()
+    for name in (store.MACRO, store.LISTINGS):
+        (dst / name).write_bytes((root / name).read_bytes())
+    brk = date(2015, 3, 2)
+    bars = pl.read_parquet(root / store.BARS)
+    px = ["open", "high", "low", "close"]
+    bars = bars.with_columns([pl.when((pl.col("symbol") == "AAA") & (pl.col("day") >= brk))
+                              .then(pl.col(c) * 100).otherwise(pl.col(c)).alias(c) for c in px])
+    bars.write_parquet(dst / store.BARS)
+    days = [d for d in fixtures.trading_days(date(2015, 2, 20), date(2015, 6, 30))]
+    syms = ["AAA", "AAA#2", "BBB"]
+    fast = feature_table(syms, days, root=dst)
+    assert fast.equals(_table_per_row(syms, days, root=dst))
+    after = fast.filter(pl.col("day") == days[days.index(brk) + 10])
+    new = after.filter(pl.col("symbol") == "AAA#2").row(0, named=True)
+    assert new["mom_5"] is not None and abs(new["mom_5"]) < 1  # not the 99x jump
+    assert new["mom_63"] is None and new["vol_63"] is None  # < 63 bars inside the segment
+    old = after.filter(pl.col("symbol") == "AAA").row(0, named=True)
+    assert old["mom_5"] is None or abs(old["mom_5"]) < 1
+    assert abs(old["mom_21"]) < 1 and abs(old["mom_63"]) < 1  # old segment, no jump in it
