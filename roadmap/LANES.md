@@ -29,6 +29,6 @@ Human lane: [HUMAN.md](HUMAN.md). Nothing in the build waits on it; fee numbers 
 ## Status
 - [x] W0  - [x] D  - [x] E  - [x] N  - [x] A  - [x] P (merged, skeleton only)
 - [x] L  - [x] F
-- [ ] M  - [ ] G  (wave 2 reviewed and merged, H1, H2 merged)
+- [ ] M  - [x] G  (wave 2 reviewed and merged, H1, H2 merged)
 - [ ] R
 - [ ] P2
