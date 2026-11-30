@@ -2,7 +2,14 @@
 name = "ttm"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["polars", "numpy", "lightgbm", "scikit-learn", "pyarrow"]
+dependencies = [
+    "polars",
+    "numpy",
+    "lightgbm",
+    "scikit-learn",
+    "pyarrow",
+    "tzdata>=2026.6",
+]
 
 [dependency-groups]
 dev = ["pytest", "ruff"]
