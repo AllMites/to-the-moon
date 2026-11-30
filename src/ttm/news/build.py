@@ -141,7 +141,7 @@ def run(
     def work(slot: datetime) -> str:
         try:
             raw = fetch_with_retry(fetch, slot_url(slot), tries, sleep)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             store.record(slot, "failed", 0, err=str(e)[:200])
             return "failed"
         if raw is None:
@@ -149,7 +149,7 @@ def run(
             return "missing"
         try:
             df = parse_slot(raw, slot)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             store.record(slot, "failed", 0, err=f"parse: {e}"[:200])
             return "failed"
         store.record(slot, "ok", df.height, df)
