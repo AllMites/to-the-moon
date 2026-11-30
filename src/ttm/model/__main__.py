@@ -16,6 +16,7 @@ from pathlib import Path
 import polars as pl
 
 from ttm.data import fixtures
+from ttm.model.calibrate import CALIBRATIONS
 from ttm.model.dataset import build_dataset
 from ttm.model.split import EMBARGO_DAYS
 from ttm.model.train import load_store, walk_forward
@@ -38,6 +39,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--train-every", type=int, default=5, help="trading days between train rows")
     ap.add_argument("--predict-every", type=int, default=1)
     ap.add_argument("--embargo-days", type=int, default=EMBARGO_DAYS)
+    ap.add_argument("--calibration", choices=list(CALIBRATIONS), default="isotonic",
+                    help="post-hoc calibrator fitted on each fold's inner validation slice")
     a = ap.parse_args(argv)
 
     t0 = time.perf_counter()
@@ -52,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
         data = build_dataset(bars, r, news=news, train_every=a.train_every,
                              predict_every=a.predict_every)
         pred, meta = walk_forward(data, seed=a.seed, sizing=a.sizing, sizer=a.sizer,
-                                  embargo_days=a.embargo_days)
+                                  embargo_days=a.embargo_days, calibration=a.calibration)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     pred.write_parquet(out)
@@ -68,6 +71,12 @@ def main(argv: list[str] | None = None) -> int:
     for m, r in meta["sizing_report"].items():
         print(f"sizing {m}{' (written)' if m == a.sizing else ''}: buy {r['share_buy']:.1%} "
               f"sell {r['share_sell']:.1%} hold {r['share_hold']:.1%}")
+    rep = meta["calibration_report"]
+    if rep:
+        for k in ("raw", "calibrated"):
+            bins = " ".join(f"{b['bin_lo']:.1f}:{b['outperform_rate']:.2f}/{b['n']}"
+                            for b in rep[k]["bins"])
+            print(f"calibration {k} (brier {rep[k]['brier']:.4f}): {bins}")
     return 0
 
 
