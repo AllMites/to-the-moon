@@ -2,6 +2,8 @@
 
 Five long-only synthetic investors in `src/ttm/archetypes/`. Each implements `ttm.contracts.Policy`, has a frozen params dataclass (with a `seed` field) and a `Params.grid()` classmethod for sweeps. Policies see only the `history` passed in. `holdings` is read as shares per symbol. Decision weight is the target share of portfolio value after the trade.
 
+Order sizing (decisions 12, 23): the engine ignores orders below `min_order_value` (`config/fees.toml`, 5,000 PHP). Archetypes read that value from the same config (`min_order_value` param overrides it; `None` = config) and never emit a buy or partial sell smaller than it, with a 10% margin because orders fill at the next open. Full exits (weight 0) are always allowed. Momentum, disposition and news also share a `tolerance` param (default 0.15): a name is traded only when its weight is off target by more than `tolerance` times the target. DCA and buy-and-hold never rebalance, so they have no `tolerance`.
+
 Determinism: output depends only on params, seed and the call sequence. `DispositionSeller` and `BuyAndHold` keep internal state (entry prices, picked names), so use one instance per run.
 
 ## Citation status
@@ -26,7 +28,7 @@ Every citation below was recalled from memory. No source was opened in this lane
 
 ## 1. Momentum chaser (`MomentumChaser`, `MomentumParams`)
 
-Behavior: every `rebalance_every` trading days, ranks tradable names by return over `lookback` days ending `skip` days ago, holds the top `top_frac` (at least one) that have a positive return, equal weight capped at `max_weight`, sells names that drop out. Between rebalances it holds. Seed breaks ranking ties only.
+Behavior: every `rebalance_every` trading days, ranks tradable names by return over `lookback` days ending `skip` days ago, holds the top `top_frac` (at least one) that have a positive return, equal weight capped at `max_weight`, sells names that drop out. Held names within `tolerance` of target are left alone. Between rebalances it holds. Seed breaks ranking ties only.
 
 Grid: lookback 63, 126, 252; skip 0, 21; top_frac 0.1, 0.2, 0.33; rebalance_every 21, 63 (36 points).
 
@@ -34,7 +36,7 @@ Source: Jegadeesh and Titman (1993) for the winners-minus-losers rule and the 3 
 
 ## 2. Disposition-effect seller (`DispositionSeller`, `DispositionParams`)
 
-Behavior: buys every name at equal weight (capped), then sells a full position once price is `gain_threshold` above its entry. Losers are held until a deep loss of `loss_threshold`. A sold name is not bought back for `cooldown_days`. Entry price is the close on the decision day.
+Behavior: buys every name at equal weight (capped; skipped while the entry order would be below the minimum), then sells a full position once price is `gain_threshold` above its entry. Losers are held until a deep loss of `loss_threshold`. A sold name is not bought back for `cooldown_days`. Entry price is the close on the decision day. A price that is zero, negative or not finite is skipped (no decision, stored entry cleared) instead of crashing. Extra params: `tolerance` 0.15, `min_order_value` None.
 
 Grid: gain_threshold 0.05, 0.10, 0.20; loss_threshold 0.30, 0.60, 0.90; cooldown_days 0, 30, 180 (27 points).
 
@@ -42,15 +44,15 @@ Source: Odean (1998), investors realize gains more readily than losses; Shefrin 
 
 ## 3. Dollar-cost averager (`DollarCostAverager`, `DCAParams`)
 
-Behavior: on the first bar and every `interval` trading days, spends `cash_frac` of current cash, split equally across tradable names. Never sells. A name above `max_weight` is left alone rather than trimmed.
+Behavior: on the first bar and every `interval` trading days (default 21, about monthly), contributes a fixed `contribution` in PHP (default 10,000; raised to the minimum order with margin if lower; capped by available cash). The amount goes to as many names as keep every order at or above the minimum, rotating through the names across periods. Never sells. A name above `max_weight` is left alone rather than trimmed.
 
-Grid: interval 5, 21, 63; cash_frac 0.02, 0.05, 0.10 (9 points).
+Grid: interval 5, 21, 63; contribution 5,000, 10,000, 25,000 PHP (9 points). `cash_frac` was removed: a share of cash gave 80-420 PHP orders that the engine skipped.
 
-Source: Constantinides (1979) shows it is suboptimal against a lump sum under standard assumptions; Statman (1995, unverified) gives the behavioral appeal. Because the simulator has no wage income, the contribution is a share of cash, not a fixed amount.
+Source: Constantinides (1979) shows it is suboptimal against a lump sum under standard assumptions; Statman (1995, unverified) gives the behavioral appeal. The simulator has no wage income, so the contribution is paid from the starting cash until it runs out.
 
 ## 4. Buy-and-hold (`BuyAndHold`, `BuyHoldParams`)
 
-Behavior: on the first call, picks `n_names` names (0 means all) with a seeded random sample, buys them at equal weight, and never trades again.
+Behavior: on the first call, picks `n_names` names (0 means all) with a seeded random sample, buys them at equal weight once, and never trades again. Names are capped at what the minimum order allows (portfolio value / (min order * 1.1)).
 
 Grid: n_names 0, 1, 5, 10; seed 0, 1, 2 (12 points).
 

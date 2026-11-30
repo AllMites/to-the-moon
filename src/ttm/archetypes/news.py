@@ -10,7 +10,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
-from ttm.archetypes._common import current_weight, grid_of, make_decision, tradable
+from ttm.archetypes._common import (
+    current_weight,
+    grid_of,
+    portfolio_value,
+    resolve_min_order,
+    sized_decision,
+    tradable,
+)
 from ttm.contracts import Bar, Decision
 
 NewsSignal = Callable[[str, date], float]
@@ -22,6 +29,8 @@ class NewsParams:
     sell_threshold: float = -0.3   # signal <= this: exit
     max_weight: float = 0.25       # cap per name
     seed: int = 0                  # unused (kept for a uniform sweep interface)
+    tolerance: float = 0.15        # top up only if off target by > this share of target
+    min_order_value: float | None = None  # PHP; None = read config/fees.toml
 
     @classmethod
     def grid(cls) -> list[NewsParams]:
@@ -40,6 +49,8 @@ class NewsReactor:
         p = self.params
         out = []
         budget = 1.0
+        pv = portfolio_value(cash, holdings, history)
+        mv = resolve_min_order(p.min_order_value)
         for s in tradable(today, history):
             cur = current_weight(s, cash, holdings, history)
             sig = self.news_signal(s, today)
@@ -53,5 +64,5 @@ class NewsReactor:
                 target = cur
             target = min(target, budget)
             budget -= target
-            out.append(make_decision(s, today, target, cur))
+            out.append(sized_decision(s, today, target, cur, pv, p.tolerance, mv))
         return out

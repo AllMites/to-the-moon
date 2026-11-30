@@ -106,7 +106,7 @@ def test_disposition_sells_winner_before_loser():
 def test_news_reactor_follows_signal_and_handles_nan():
     full = {"A": make_bars("A", 60, 0.0, seed=1)}
     buy = NewsReactor(lambda s, d: 1.0).decide(date(2020, 3, 2), {"A": full["A"][:30]},
-                                               1000.0, {})
+                                               100_000.0, {})
     assert buy[0].action == "buy" and buy[0].weight == NewsParams().max_weight
     sell = NewsReactor(lambda s, d: -1.0).decide(date(2020, 3, 2), {"A": full["A"][:30]},
                                                  0.0, {"A": 10.0})
