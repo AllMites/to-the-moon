@@ -105,10 +105,12 @@ def build_numbers(res: Results, runs: pl.DataFrame, bars: pl.DataFrame | None,
             n[k] = _null(f"could not read feature lists: {e}")
     n["gbdt_library"] = _v("LightGBM", "pyproject.toml, ttm.model.train")
     try:
-        from ttm.model.train import _params
-        hp = {k: v for k, v in _params(0).items() if k not in ("verbose", "n_jobs")}
-        n["hyperparameters"] = _v(", ".join(f"{k}={v}" for k, v in hp.items()),
-                                  "ttm.model.train._params(0)")
+        from ttm.model.train import LEARNING_RATE
+        n["hyperparameters"] = _v(
+            f"fixed: learning_rate={LEARNING_RATE}, subsample=0.7, colsample_bytree=0.7, "
+            "reg_lambda=10; chosen per fold on a purged inner validation slice: num_leaves, "
+            "min_child_samples, feature set (rank or raw+rank), n_estimators",
+            "ttm.model.train, docs/model-calibration.md")
     except (ImportError, AttributeError) as e:  # pragma: no cover
         n["hyperparameters"] = _null(f"could not read model params: {e}")
     n["calibration_sources"] = _null(
