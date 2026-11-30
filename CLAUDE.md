@@ -4,6 +4,7 @@ Two people, two Claudes (Daniel, Joseph). The repo is the shared brain: read the
 
 - `docs/idea-01-feasibility.md`: the idea, prior art, plan.
 - `docs/decisions.md`: decisions and why. Append, do not rewrite.
+- `roadmap/JOSEPH-START.md`: Joseph setup and his tasks.
 - `roadmap/LANES.md`: lane plan and status. `roadmap/HUMAN.md`: tasks only a person can do.
 
 ## Rules
