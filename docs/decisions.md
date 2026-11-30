@@ -11,3 +11,9 @@ Record the rule and the why. Newest last.
 7. **Walk-forward with purge and embargo only. Hold out whole archetypes and whole years.**
 8. **Delisted names included.** Survivorship bias is a stated risk.
 9. **Data source flag (open):** free PSE history with delisted names is not confirmed. Lane D reports what exists (PSE EDGE exports, yfinance `.PS`, other) and what is missing; if delisted data is unobtainable, paper states the bias and bounds it.
+10. **Policies are single-use.** Policy has state and no reset; the runner builds a fresh instance per run. No contract change.
+11. **All timestamps are UTC, tz-aware.** News and any as_of comparison use UTC; Manila-time inputs are converted at the edge.
+12. **No-trade band.** Engine ignores orders smaller than a configurable minimum value (`min_order_value` in `config/fees.toml`) so tiny top-ups do not burn the minimum commission.
+13. **Fetch failures are loud.** A failed symbol or macro series raises or is reported in a returned summary; a run never looks complete when data is missing.
+14. **Bar corrections:** `load_bars` returns the latest revision for `as_of`; original-revision replay is out of scope for paper 1 and stated as a limit.
+15. **Data window:** real prices start 2009-08. Paper 1 uses 2009-2025; 10y labels only for starts through about 2015. Pre-2009, PSEi and delisted prices are an open request to the BSP professor (passbox).
