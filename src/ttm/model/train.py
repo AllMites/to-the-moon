@@ -24,7 +24,7 @@ import polars as pl
 from lightgbm import LGBMClassifier
 
 from ttm.data import store
-from ttm.labels import HORIZONS
+from ttm.labels import HORIZONS, drop_invalid_bars
 from ttm.model.dataset import Dataset, build_dataset, check_features
 from ttm.model.sizing import action, target_weight
 from ttm.model.split import (
@@ -125,9 +125,10 @@ def walk_forward(data: Dataset, *, seed: int = 0, sizing: str = "kelly",
 
 
 def load_store(root: Path | str | None) -> tuple[dict, Path]:
+    """All bars under `root`, invalid (non-positive price) rows dropped as in ttm.runs."""
     r = store._root(root)
-    bars = {s: b for s, b in store.load_bars(None, date(1900, 1, 1), date(2100, 1, 1),
-                                             root=r).items() if b}
+    raw = store.load_bars(None, date(1900, 1, 1), date(2100, 1, 1), root=r)
+    bars = {s: b for s, b in drop_invalid_bars(raw)[0].items() if b}
     return bars, r
 
 

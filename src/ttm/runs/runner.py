@@ -45,6 +45,7 @@ from ttm.features import NewsToneSignal
 from ttm.labels import (
     INDEX_SYMBOLS,
     LabelConfig,
+    drop_invalid_bars,
     label_decisions,
     stopped_trading_warnings,
 )
@@ -131,9 +132,15 @@ def build_specs(starts: list[date], archetypes: tuple[str, ...] = DEFAULT_ARCHET
 _W: dict[str, Any] = {}
 
 
-def load_all(root: Path | str) -> dict[str, list[Bar]]:
+def load_raw(root: Path | str) -> dict[str, list[Bar]]:
     return {s: b for s, b in store.load_bars(None, date(1900, 1, 1), date(2100, 1, 1),
                                              root=root).items() if b}
+
+
+def load_all(root: Path | str) -> dict[str, list[Bar]]:
+    """Every symbol's bars, without invalid (non-positive price) rows; see
+    `ttm.labels.drop_invalid_bars`, whose warnings `python -m ttm.runs` writes."""
+    return {s: b for s, b in drop_invalid_bars(load_raw(root))[0].items() if b}
 
 
 def _init(bars: dict[str, list[Bar]] | None, root: str | None, fees: FeeModel, cash: float,
@@ -267,5 +274,20 @@ def default_specs(bars: dict[str, list[Bar]], archetypes: tuple[str, ...] = DEFA
     return build_specs(quarter_starts(days, last_start, every_months), archetypes, seed)
 
 
-__all__ = ["DEFAULT_ARCHETYPES", "Recorder", "RunSpec", "build_specs", "default_specs",
-           "executed_flags", "executed_share", "load_all", "load_fees", "params_id", "quarter_starts", "run_grid", "run_one", "run_warnings"]
+__all__ = [
+    "DEFAULT_ARCHETYPES",
+    "Recorder",
+    "RunSpec",
+    "build_specs",
+    "default_specs",
+    "executed_flags",
+    "executed_share",
+    "load_all",
+    "load_fees",
+    "load_raw",
+    "params_id",
+    "quarter_starts",
+    "run_grid",
+    "run_one",
+    "run_warnings",
+]

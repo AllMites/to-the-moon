@@ -13,6 +13,7 @@ from ttm.engine import FeeModel
 from ttm.labels import (
     LabelConfig,
     benchmark_returns,
+    drop_invalid_bars,
     label_decisions,
     label_pairs,
     stopped_trading_warnings,
@@ -224,3 +225,21 @@ def test_auto_benchmark_falls_back_to_equal_weight():
     lab = label_pairs([("X", DECISION)], bars, FeeModel.zero(), ONE_Y)
     assert lab["benchmark"][0] == "equal_weight"
     assert lab["label_1y"][0] == pytest.approx(0.0)  # X is the whole universe
+
+
+def test_zero_price_bar_is_dropped_not_infinite():
+    """A real PSE EDGE row with open = close = 0 made the EW benchmark infinite, so every
+    label window over that day was silently null."""
+    days = weekdays(date(2010, 1, 4), date(2011, 12, 30))
+    m = {"X": series("X", days, lambda d: 100.0), "Y": series("Y", days, lambda d: 50.0)}
+    bad = date(2010, 6, 1)
+    m["Y"] = [dataclasses.replace(b, open=0.0, close=0.0) if b.day == bad else b
+              for b in m["Y"]]
+    _, _, r = benchmark_returns(m, LabelConfig(benchmark="EW"))
+    assert np.isfinite(r[1:]).all()
+    lab = label_pairs([("X", DECISION), ("Y", DECISION)], m, FeeModel.zero(),
+                      LabelConfig(horizons={"1y": 1}, benchmark="EW"))
+    assert lab["label_1y"].to_list() == pytest.approx([0.0, 0.0])
+    clean, warn = drop_invalid_bars(m)
+    assert len(clean["Y"]) == len(m["Y"]) - 1 and clean["X"] == m["X"]
+    assert warn["symbol"].to_list() == ["Y"] and warn["last_day"].to_list() == [bad]

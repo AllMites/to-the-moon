@@ -4,11 +4,12 @@ from ttm.labels.outcome import (
     INDEX_SYMBOLS,
     LabelConfig,
     benchmark_returns,
+    drop_invalid_bars,
     label_decisions,
     label_pairs,
     stopped_trading_warnings,
+    valid_bar,
 )
 
-__all__ = ["HORIZONS", "INDEX_SYMBOLS", "LabelConfig", "benchmark_returns", "label_decisions",
-           "label_pairs",
-           "stopped_trading_warnings"]
+__all__ = ["HORIZONS", "INDEX_SYMBOLS", "LabelConfig", "benchmark_returns", "drop_invalid_bars",
+           "label_decisions", "label_pairs", "stopped_trading_warnings", "valid_bar"]

@@ -16,13 +16,13 @@ import polars as pl
 
 from ttm.data import fixtures, store
 from ttm.engine import load_fees
-from ttm.labels import LabelConfig
+from ttm.labels import LabelConfig, drop_invalid_bars
 from ttm.news import load_news
 from ttm.runs.runner import (
     DEFAULT_ARCHETYPES,
     DEFAULT_CASH,
     default_specs,
-    load_all,
+    load_raw,
     run_grid,
     run_warnings,
 )
@@ -53,7 +53,8 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(a.root) if a.real and a.root else (
             store.default_root() if a.real else fixtures.build(Path(tmp) / "fixture"))
-        bars = load_all(root)
+        bars, invalid = drop_invalid_bars(load_raw(root))
+        bars = {s: b for s, b in bars.items() if b}
         if not bars:
             print(f"no bars under {root}", file=sys.stderr)
             return 1
@@ -72,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
             specs = specs[: a.limit]
         cfg = LabelConfig(benchmark=a.benchmark)
         table = run_grid(bars, specs, load_fees(a.fees), a.cash, a.workers, root, cfg, news)
-        warns = run_warnings(bars, cfg)
+        warns = pl.concat([run_warnings(bars, cfg), invalid])
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     table.write_parquet(out)

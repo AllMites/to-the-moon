@@ -43,6 +43,7 @@ the honest answer. The fixture runs 2010-2020, so its 10y labels exist only for 
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
@@ -118,6 +119,37 @@ def stopped_trading_warnings(bars_by_symbol: dict[str, list[Bar]],
     return pl.DataFrame(rows, schema=schema)
 
 
+def valid_bar(b: Bar) -> bool:
+    """A bar is a price only if its open and close are finite and positive."""
+    return all(math.isfinite(x) and x > 0 for x in (b.open, b.close))
+
+
+def drop_invalid_bars(bars_by_symbol: dict[str, list[Bar]]
+                      ) -> tuple[dict[str, list[Bar]], pl.DataFrame]:
+    """(bars without invalid rows, one warning row per affected symbol).
+
+    The real PSE EDGE export has rows with open = close = 0. They are not prices: as a close
+    they make the equal-weight benchmark infinite (every label window over that day turns
+    null) and as an entry price they divide by zero. They are dropped, never filled, and
+    reported. Warning columns match `stopped_trading_warnings`.
+    """
+    schema = {"symbol": pl.Utf8, "last_day": pl.Date, "data_end": pl.Date, "kind": pl.Utf8,
+              "detail": pl.Utf8}
+    days = [b.day for v in bars_by_symbol.values() for b in v]
+    end = max(days) if days else None
+    out, rows = {}, []
+    for s in sorted(bars_by_symbol):
+        v = bars_by_symbol[s]
+        bad = [b.day for b in v if not valid_bar(b)]
+        out[s] = [b for b in v if valid_bar(b)] if bad else v
+        if bad:
+            rows.append({"symbol": s, "last_day": max(bad), "data_end": end,
+                         "kind": "invalid_price_dropped",
+                         "detail": f"{s}: {len(bad)} bars with open or close <= 0 dropped "
+                                   f"({min(bad)}..{max(bad)})"})
+    return out, pl.DataFrame(rows, schema=schema)
+
+
 def _calendar(bars_by_symbol: dict[str, list[Bar]]) -> np.ndarray:
     days = {b.day.toordinal() for bars in bars_by_symbol.values() for b in bars}
     return np.array(sorted(days), dtype=np.int64)
@@ -127,7 +159,7 @@ def _closes_on(cal: np.ndarray, bars: list[Bar], cutoff: date | None = None) -> 
     """Closes on the calendar (NaN where no bar), dropping bars after `cutoff`."""
     out = np.full(len(cal), np.nan)
     for b in bars:
-        if cutoff is not None and b.day > cutoff:
+        if (cutoff is not None and b.day > cutoff) or not valid_bar(b):
             continue
         out[np.searchsorted(cal, b.day.toordinal())] = b.close
     return out
@@ -177,8 +209,8 @@ def benchmark_returns(bars_by_symbol: dict[str, list[Bar]], cfg: LabelConfig | N
 def _label_symbol(bars: list[Bar], days: np.ndarray, notional: np.ndarray, cal: np.ndarray,
                   rb: np.ndarray, fees: FeeModel, cfg: LabelConfig) -> dict[str, np.ndarray]:
     """Labels for one symbol at decision-day ordinals `days`, trading `notional` PHP each."""
-    bars = sorted(bars, key=lambda b: b.day)
     cut = _cutoff(bars)
+    bars = sorted((b for b in bars if valid_bar(b)), key=lambda b: b.day)
     if cut is not None:
         bars = [b for b in bars if b.day <= cut]
     n = len(days)

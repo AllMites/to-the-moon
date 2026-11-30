@@ -172,7 +172,8 @@ def build_features(symbol: str, day: date, as_of: date | None = None, *,
     available, so the news features are null (never zero).
     """
     q = day if as_of is None else min(as_of, day)
-    bars = load_bars([symbol], day - timedelta(days=LOOKBACK_DAYS), day, q, root).get(symbol, [])
+    bars = [b for b in load_bars([symbol], day - timedelta(days=LOOKBACK_DAYS), day, q,
+                                 root).get(symbol, []) if b.open > 0 and b.close > 0]
     macro = load_macro(MACRO_SERIES, q,
                        day - timedelta(days=MACRO_DAYS), root)
     return {**_market(bars), **_macro(macro, day), **_news(news, day, q)}
@@ -195,7 +196,9 @@ def feature_table(symbols: list[str], days: list[date], as_of: date | None = Non
     qs = {d: d if as_of is None else min(as_of, d) for d in days}
     per_day = {d: {**_macro(_macro_points(macro_df, d, qs[d]), d),
                    **_news(news_n, d, qs[d])} for d in days}
-    bars_df = store._read(r, store.BARS, store.BAR_SCHEMA)
+    # Rows with a non-positive open or close are not prices (ttm.labels.drop_invalid_bars).
+    bars_df = store._read(r, store.BARS, store.BAR_SCHEMA).filter(
+        (pl.col("open") > 0) & (pl.col("close") > 0))
     rows = []
     arrays: dict[str, tuple[np.ndarray, ...]] = {}
     for s in sorted(symbols):
