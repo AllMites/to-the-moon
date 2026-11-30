@@ -3,3 +3,7 @@ __pycache__/
 .env
 *.csv
 data/
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.parquet
