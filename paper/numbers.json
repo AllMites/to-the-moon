@@ -1,0 +1,226 @@
+{
+  "_auc": {
+    "note": "AUC of p_out_1y for outperformance",
+    "value": "0.5324 (95% CI 0.5136 to 0.5516, N=55,161)"
+  },
+  "_brier_improvement": {
+    "note": "naive minus model Brier; above 0 favours the model",
+    "value": "-0.00701 (95% CI -0.01170 to -0.00272, N=55,161)"
+  },
+  "affiliation": {
+    "reason": "to be supplied by the authors; not derivable from data",
+    "value": null
+  },
+  "archetype_list": {
+    "note": "runs table",
+    "value": "buyhold, dca, disposition, momentum"
+  },
+  "authors": {
+    "reason": "to be supplied by the authors; not derivable from data",
+    "value": null
+  },
+  "baseline_metric_value": {
+    "note": "naive: the fold's training base rate as p",
+    "value": "0.2005"
+  },
+  "best_archetype": {
+    "note": "highest mean 1y excess return times target weight per decision",
+    "value": "disposition"
+  },
+  "best_archetype_grade": {
+    "note": "mean 1y excess return times target weight per decision",
+    "value": "-0.00024 (95% CI -0.00034 to -0.00015, N=41,681)"
+  },
+  "calibration_error": {
+    "note": "mean |p - rate| weighted by bin size, pooled folds",
+    "value": "0.0735 (expected calibration error, 10 equal-width bins, N=55,161; base rate 0.274)"
+  },
+  "calibration_sources": {
+    "reason": "archetype parameter ranges are design choices bracketing the literature, not estimates from it (docs/archetypes.md)",
+    "value": null
+  },
+  "corp_action_method": {
+    "note": "docs/decisions.md 21",
+    "value": "no adjustment: free prices are unadjusted, a daily move beyond the PSE +-50% limit cuts the series and is treated as a delisting (decision 21)"
+  },
+  "ethics_status": {
+    "reason": "to be supplied by the authors; not derivable from data",
+    "value": null
+  },
+  "fee_source": {
+    "note": "config/fees.toml",
+    "value": "config/fees.toml (placeholder PSE rates pending confirmation)"
+  },
+  "gbdt_library": {
+    "note": "pyproject.toml, ttm.model.train",
+    "value": "LightGBM"
+  },
+  "heldout_archetypes": {
+    "reason": "predictions.meta.json records no held-out archetypes; no archetype was held out in this run",
+    "value": null
+  },
+  "heldout_years": {
+    "note": "predictions fold_year; every graded row is out of time, there is no separate subset",
+    "value": "2011 to 2025 (15 test years); expanding walk-forward, so every test year is predicted by a model trained only on earlier purged data"
+  },
+  "horizon_flip_share": {
+    "reason": "no honest out-of-sample, decision 20",
+    "value": null
+  },
+  "hyperparameters": {
+    "note": "ttm.model.train._params(0)",
+    "value": "n_estimators=200, learning_rate=0.05, num_leaves=15, min_child_samples=20, subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_lambda=1.0, random_state=0, deterministic=True, force_row_wise=True"
+  },
+  "label_definition": {
+    "note": "docs/decisions.md 16, ttm.labels",
+    "value": "1y return of the symbol in excess of the equal-weight benchmark, after the fees of the archetype's own trade; outperform means the label is above zero (decision 16)"
+  },
+  "macro_features": {
+    "note": "ttm.features.build.MACRO",
+    "value": "bsp_rate, bsp_chg_63, cpi_yoy, php_usd_chg_63, brent_chg_63, sp500_chg_63, vix"
+  },
+  "macro_series": {
+    "note": "macro.parquet",
+    "value": "BSP_RATE, OIL_BRENT, PHP_USD, PH_CPI, SP500, VIX"
+  },
+  "main_metric_ci": {
+    "note": "95% block bootstrap, blocks = decision year, 2000 resamples",
+    "value": "0.1992 to 0.2168"
+  },
+  "main_metric_name": {
+    "note": "walk-forward predictions vs realised label > 0",
+    "value": "Brier score on 1y outperformance (lower is better)"
+  },
+  "main_metric_value": {
+    "note": "N=55,161 symbol-days",
+    "value": "0.2075"
+  },
+  "n_archetypes": {
+    "note": "distinct archetypes in the runs table",
+    "value": 4
+  },
+  "n_articles": {
+    "reason": "no data/news.parquet in this store; news features are null in this run, so no news ablation",
+    "value": null
+  },
+  "n_decisions": {
+    "note": "graded 1y decisions: executed, labeled, with a prediction (of 161,430 executed decisions in runs). Only 1y is reported (decision 20)",
+    "value": 146290
+  },
+  "n_regimes": {
+    "note": "decision years among graded rows, the bootstrap blocks; an upper bound on independent market episodes",
+    "value": 15
+  },
+  "n_stocks": {
+    "note": "distinct symbols in bars.parquet",
+    "value": 281
+  },
+  "n_ten_year_windows": {
+    "reason": "no honest out-of-sample, decision 20",
+    "value": null
+  },
+  "news_coverage_gap_year": {
+    "note": "news coverage starts 2015-02-19 (decision 17)",
+    "value": 2015
+  },
+  "news_coverage_note": {
+    "note": "decision 17",
+    "value": "null, not zero (news features are missing, not neutral)"
+  },
+  "news_delta": {
+    "reason": "no data/news.parquet in this store; news features are null in this run, so no news ablation",
+    "value": null
+  },
+  "news_end": {
+    "reason": "no data/news.parquet in this store; news features are null in this run, so no news ablation",
+    "value": null
+  },
+  "news_features": {
+    "note": "ttm.features.build.NEWS",
+    "value": "news_tone_7, news_n_7, news_tone_30, news_n_30, news_tone_chg"
+  },
+  "news_interpretation": {
+    "reason": "no data/news.parquet in this store; news features are null in this run, so no news ablation",
+    "value": null
+  },
+  "news_sources": {
+    "reason": "no data/news.parquet in this store; news features are null in this run, so no news ablation",
+    "value": null
+  },
+  "news_start": {
+    "reason": "no data/news.parquet in this store; news features are null in this run, so no news ablation",
+    "value": null
+  },
+  "price_end": {
+    "note": "bars.parquet",
+    "value": "2026-11-27"
+  },
+  "price_features": {
+    "note": "ttm.features.build.MARKET",
+    "value": "mom_5, mom_21, mom_63, mom_252, vol_21, vol_63, dd_252, tv_z63"
+  },
+  "price_only_metric_value": {
+    "reason": "no price-only model was trained in this pipeline",
+    "value": null
+  },
+  "price_source": {
+    "note": "bars.parquet source column",
+    "value": "pse_edge"
+  },
+  "price_start": {
+    "note": "bars.parquet",
+    "value": "2009-08-03"
+  },
+  "real_data_status": {
+    "note": "decision 3: real contest data is paper 2",
+    "value": "none"
+  },
+  "real_proxy_result": {
+    "note": "tab07_real_proxy_check.csv is empty",
+    "value": "Not available: no real contest data was obtained."
+  },
+  "regime_summary": {
+    "note": "tab06_robustness.csv, fig05_regime_split",
+    "value": "mean return gap (model minus archetype), all archetypes: VIX low 0.00039 (95% CI -0.00001 to 0.00070, N=56,437); VIX mid 0.00044 (95% CI 0.00002 to 0.00087, N=47,495); VIX high 0.00034 (95% CI -0.00029 to 0.00083, N=42,358); by year the mean gap runs from -0.00085 (2011) to 0.00138 (2013)"
+  },
+  "release_contents": {
+    "reason": "release decision is the authors' (HUMAN)",
+    "value": null
+  },
+  "release_license": {
+    "reason": "release decision is the authors' (HUMAN); the PSE EDGE terms forbid redistributing raw prices",
+    "value": null
+  },
+  "release_statement": {
+    "reason": "release decision is the authors' (HUMAN)",
+    "value": null
+  },
+  "replay_end": {
+    "note": "last decision day in the runs table",
+    "value": "2026-11-27"
+  },
+  "replay_start": {
+    "note": "earliest run start in the runs table",
+    "value": "2009-08-03"
+  },
+  "robustness_summary": {
+    "note": "tab06_robustness.csv",
+    "value": "block bootstrap by decision year (2000 resamples, seed 0): mean return gap 0.00039 (95% CI 0.00003 to 0.00071, N=146,290); agreement rate 0.4718 (95% CI 0.4591 to 0.4845, N=146,290); share of good outcomes the model backed 0.5091 (95% CI 0.4645 to 0.5542, N=71,199). Regime-resampled price paths were not run"
+  },
+  "size_grid": {
+    "reason": "the decision size grid is not stored in any output table",
+    "value": null
+  },
+  "top_features": {
+    "reason": "no fitted booster or SHAP values were saved by the model lane",
+    "value": null
+  },
+  "worst_archetype": {
+    "note": "lowest mean 1y excess return times target weight per decision",
+    "value": "buyhold"
+  },
+  "worst_archetype_grade": {
+    "note": "mean 1y excess return times target weight per decision",
+    "value": "-0.00182 (95% CI -0.00300 to -0.00066, N=2,879)"
+  }
+}
