@@ -8,23 +8,43 @@ Inputs
 - regimes (optional): frame with columns day, vix (VIX close per day). Without it the regime
   split is calendar year only.
 
+Horizons (decision 20)
+- Only 1y is graded by default. `horizons=("1y", "10y")` (CLI `--horizons 1y,10y`) adds 10y,
+  but 10y has no honest out-of-sample: 10y labels exist only for decisions through ~2016 and
+  10y models can only be trained from ~2020, so 10y rows are a limit, not a result.
+
 Join and exclusions
 - runs are left-joined to preds on (symbol, day). preds must be unique on that key.
-- Graded rows, per horizon h in (1y, 10y): executed, label_h not null, a prediction exists,
+- Graded rows, per graded horizon h: executed, label_h not null, a prediction exists,
   and for luck-vs-skill also p_out_h not null. Everything else is counted in `exclusions`.
-- Join check: among executed rows with at least one non-null label, if the share with no
+- Join check: among executed rows with a non-null label at a graded horizon, if the share with no
   prediction exceeds `max_join_loss` (default 5%) `JoinLossError` is raised with the share.
   Walk-forward leaves the first training years without out-of-sample predictions, so on
   real data restrict runs to predicted years or raise the threshold knowingly.
 
+Like-for-like weights (decision 22)
+The archetype's `weight` is a portfolio target weight; the model's `model_weight` is a
+per-name size that is not budgeted across names. Before comparing, the model's weights are
+rescaled to the archetype's gross exposure on that decision day:
+    group G     = executed decisions of one run (run_id) on one day that have a prediction
+                  with a non-null model_weight
+    gross       = sum of the archetype's target weights over G
+    model_w_lfl = model_weight * gross / sum(model_weight over G), and 0 when that sum is 0
+So within each (run, day) the model spends exactly the archetype's gross on the same names,
+split by its own conviction. G ignores label availability (a name without a label still uses
+budget) and excludes unexecuted decisions (their target was never held). LIMIT: names the
+archetype holds but did not trade that day are not in runs, so they are outside G on both
+sides.
+
 Metrics (every table has a horizon column; archetype "ALL" pools every archetype)
-(a) agreement: share of graded decisions where model_action == archetype action. Archetype
-    actions are only buy/sell (holds are not recorded by the runner), so a model "hold"
-    always counts as disagreement.
+(a) agreement: a graded decision agrees when model_action == archetype action, or when the
+    archetype sells and model_w_lfl == 0 (the model would not hold the name at all, the same
+    or a smaller position). Archetype actions are only buy/sell (holds are not recorded by
+    the runner), so a model "hold" on a buy is disagreement.
 (b) return_gap: what following the model would have changed, per decision:
         archetype_ret = label_h * weight
-        model_ret     = label_h * model_weight
-        gap           = model_ret - archetype_ret = label_h * (model_weight - weight)
+        model_ret     = label_h * model_w_lfl
+        gap           = model_ret - archetype_ret = label_h * (model_w_lfl - weight)
     APPROXIMATION: label_h is the excess return of holding the symbol from that decision's
     execution, after the fees of the archetype's own traded notional. Scaling it by target
     weight treats the decision's payoff as exposure x excess return. LIMITS: (1) the label
@@ -40,6 +60,12 @@ Metrics (every table has a horizon column; archetype "ALL" pools every archetype
 (d) luck_skill: good outcome = buy with label > 0, or sell with label < 0. Model score of a
     decision = p_out_h for a buy, 1 - p_out_h for a sell. Among good outcomes:
     share_model_agreed (score >= 0.5, "skill") and share_model_below (score < 0.5, "luck").
+(e) calibration: does p mean anything? Graded rows with a non-null p_out_h, deduplicated to
+    one row per (symbol, day) (several decisions share one prediction; their labels differ
+    only by each trade's fees, so outperformed = mean label over them > 0). p is binned into
+    CALIBRATION_BINS equal-width bins on [0, 1] (bin_lo inclusive; p = 1 goes in the top
+    bin). Per horizon, fold_year (null = all folds pooled) and bin: n, mean_p,
+    outperform_rate. A calibrated model has outperform_rate close to mean_p in every bin.
 
 Deterministic: pure polars, every output sorted.
 """
@@ -48,10 +74,15 @@ from __future__ import annotations
 import polars as pl
 
 HORIZONS = ("1y", "10y")
+DEFAULT_HORIZONS = ("1y",)
+WARN_10Y = ("warning: 10y has no honest out-of-sample (decision 20): 10y labels exist only for "
+            "decisions through ~2016 and 10y models train only from ~2020; treat 10y rows as a "
+            "limit, not a result")
 MAX_JOIN_LOSS = 0.05
+CALIBRATION_BINS = 10
 PRED_COLUMNS = ["symbol", "day", "fold_year", "p_out_1y", "p_out_10y", "model_weight",
                 "model_action"]
-RUN_COLUMNS = ["archetype", "symbol", "day", "action", "weight", "executed", "label_1y",
+RUN_COLUMNS = ["run_id", "archetype", "symbol", "day", "action", "weight", "executed", "label_1y",
                "label_10y"]
 ALL = "ALL"
 
@@ -66,9 +97,18 @@ def _check(df: pl.DataFrame, cols: list[str], name: str) -> None:
         raise ValueError(f"{name} missing columns: {missing}")
 
 
-def join(runs: pl.DataFrame, preds: pl.DataFrame,
-         max_join_loss: float = MAX_JOIN_LOSS) -> tuple[pl.DataFrame, float]:
-    """Left-join runs to preds on (symbol, day); return (joined, loss share). Raises on loss."""
+def _horizons(horizons) -> tuple[str, ...]:
+    hs = tuple(h for h in HORIZONS if h in set(horizons))
+    if not hs or len(hs) != len(set(horizons)):
+        raise ValueError(f"horizons must be a non-empty subset of {HORIZONS}, got {horizons}")
+    return hs
+
+
+def join(runs: pl.DataFrame, preds: pl.DataFrame, max_join_loss: float = MAX_JOIN_LOSS,
+         horizons=DEFAULT_HORIZONS) -> tuple[pl.DataFrame, float]:
+    """Left-join runs to preds on (symbol, day); return (joined, loss share). Raises on loss.
+    The joined frame carries model_w_lfl (see "Like-for-like weights")."""
+    hs = _horizons(horizons)
     _check(runs, RUN_COLUMNS, "runs")
     _check(preds, PRED_COLUMNS, "preds")
     preds = preds.select(PRED_COLUMNS).with_columns(pl.col("day").cast(pl.Date))
@@ -79,20 +119,33 @@ def join(runs: pl.DataFrame, preds: pl.DataFrame,
     j = runs.join(preds.with_columns(pl.lit(True).alias("_pred")), on=["symbol", "day"],
                   how="left").sort("_row")
     gradable = j.filter(pl.col("executed")
-                        & (pl.col("label_1y").is_not_null() | pl.col("label_10y").is_not_null()))
+                        & pl.any_horizontal(pl.col(f"label_{h}").is_not_null() for h in hs))
     lost = gradable["_pred"].is_null().sum()
     share = lost / gradable.height if gradable.height else 0.0
     if share > max_join_loss:
         raise JoinLossError(
             f"join runs->preds on (symbol, day) drops {lost} of {gradable.height} gradable "
             f"rows ({share:.1%}), above the {max_join_loss:.0%} limit")
-    return j.with_columns(pl.col("_pred").fill_null(False)), share
+    j = j.with_columns(pl.col("_pred").fill_null(False))
+    return _like_for_like(j), share
 
 
-def _long(j: pl.DataFrame) -> pl.DataFrame:
+def _like_for_like(j: pl.DataFrame) -> pl.DataFrame:
+    """model_w_lfl: model weights rescaled to the archetype's gross per (run_id, day)."""
+    inside = pl.col("executed") & pl.col("_pred") & pl.col("model_weight").is_not_null()
+    grp = ["run_id", "day"]
+    gross = pl.when(inside).then(pl.col("weight")).sum().over(grp)
+    msum = pl.when(inside).then(pl.col("model_weight")).sum().over(grp)
+    return j.with_columns(
+        pl.when(~inside).then(None)
+        .when(msum > 0).then(pl.col("model_weight") * gross / msum)
+        .otherwise(0.0).cast(pl.Float64).alias("model_w_lfl"))
+
+
+def _long(j: pl.DataFrame, horizons: tuple[str, ...]) -> pl.DataFrame:
     """One row per (decision, horizon) with label, p_out and a graded flag."""
     parts = []
-    for h in HORIZONS:
+    for h in horizons:
         parts.append(j.with_columns(
             pl.lit(h).alias("horizon"),
             pl.col(f"label_{h}").alias("label"),
@@ -136,12 +189,34 @@ def _vix_terciles(g: pl.DataFrame, regimes: pl.DataFrame) -> pl.DataFrame:
         .otherwise(pl.lit("high")).alias("regime")).drop("vix")
 
 
+def _calibration(g: pl.DataFrame) -> pl.DataFrame:
+    keys = ["horizon", "fold_year"]
+    c = (g.filter(pl.col("p_out").is_not_null())
+         .group_by("horizon", "fold_year", "symbol", "day")
+         .agg(pl.col("p_out").first(), (pl.col("label").mean() > 0).alias("out"))
+         .with_columns((pl.col("p_out") * CALIBRATION_BINS).floor()
+                       .clip(0, CALIBRATION_BINS - 1).cast(pl.Int32).alias("_b")))
+    c = pl.concat([c, c.with_columns(pl.lit(None, c.schema["fold_year"]).alias("fold_year"))])
+    return (c.group_by(*keys, "_b").agg(
+        pl.len().alias("n"),
+        pl.col("p_out").mean().alias("mean_p"),
+        pl.col("out").cast(pl.Float64).mean().alias("outperform_rate"),
+    ).with_columns(
+        (pl.col("_b") / CALIBRATION_BINS).round(9).alias("bin_lo"),
+        ((pl.col("_b") + 1) / CALIBRATION_BINS).round(9).alias("bin_hi"),
+    ).sort(*keys, "_b", nulls_last=True)
+     .select(*keys, "bin_lo", "bin_hi", "n", "mean_p", "outperform_rate"))
+
+
 def grade(runs: pl.DataFrame, preds: pl.DataFrame, regimes: pl.DataFrame | None = None,
-          max_join_loss: float = MAX_JOIN_LOSS) -> dict[str, pl.DataFrame]:
+          max_join_loss: float = MAX_JOIN_LOSS,
+          horizons=DEFAULT_HORIZONS) -> dict[str, pl.DataFrame]:
     """Grade runs against preds. Returns tables: agreement, return_gap, by_regime,
-    luck_skill, exclusions. See the module docstring for definitions and limits."""
-    j, _ = join(runs, preds, max_join_loss)
-    long = _long(j)
+    luck_skill, calibration, exclusions. Only 1y by default (decision 20). See the module
+    docstring for definitions and limits."""
+    hs = _horizons(horizons)
+    j, _ = join(runs, preds, max_join_loss, hs)
+    long = _long(j, hs)
 
     excl = (_with_all(long).group_by("archetype", "horizon").agg(
         pl.len().alias("n_total"),
@@ -154,10 +229,12 @@ def grade(runs: pl.DataFrame, preds: pl.DataFrame, regimes: pl.DataFrame | None 
     ).sort("archetype", "horizon"))
 
     g = long.filter(pl.col("graded")).with_columns(
-        (pl.col("model_action") == pl.col("action")).alias("agree"),
+        ((pl.col("model_action") == pl.col("action"))
+         | ((pl.col("action") == "sell") & (pl.col("model_w_lfl") == 0)).fill_null(False))
+        .alias("agree"),
         (pl.col("label") * pl.col("weight")).alias("archetype_ret"),
-        (pl.col("label") * pl.col("model_weight")).alias("model_ret"),
-        (pl.col("label") * (pl.col("model_weight") - pl.col("weight"))).alias("gap"),
+        (pl.col("label") * pl.col("model_w_lfl")).alias("model_ret"),
+        (pl.col("label") * (pl.col("model_w_lfl") - pl.col("weight"))).alias("gap"),
     )
     ga = _with_all(g)
     base = _agg(ga, ["archetype", "horizon"])
@@ -191,4 +268,4 @@ def grade(runs: pl.DataFrame, preds: pl.DataFrame, regimes: pl.DataFrame | None 
     ).sort("archetype", "horizon"))
 
     return {"agreement": agreement, "return_gap": return_gap, "by_regime": by_regime,
-            "luck_skill": luck_skill, "exclusions": excl}
+            "luck_skill": luck_skill, "calibration": _calibration(g), "exclusions": excl}
