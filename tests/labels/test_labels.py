@@ -4,12 +4,13 @@ import dataclasses
 from datetime import date, timedelta
 
 import numpy as np
+import polars as pl
 import pytest
 
 from ttm.contracts import Bar
 from ttm.data import fixtures, store
 from ttm.engine import FeeModel
-from ttm.labels import LabelConfig, benchmark_returns, label_pairs
+from ttm.labels import LabelConfig, benchmark_returns, label_decisions, label_pairs
 from ttm.labels.outcome import add_years
 
 PSE_FEES = FeeModel(commission_rate=0.0025, commission_minimum=20.0, vat_rate=0.12,
@@ -78,6 +79,25 @@ def test_commission_minimum_bites_small_notional():
     buy = 20 * 1.12 + 1_000 * 0.00015
     sell = 20 * 1.12 + 1_500 * (0.00015 + 0.001)
     assert lab["ret_1y"] == pytest.approx((1_500 - sell) / (1_000 + buy) - 1)
+
+
+def test_fees_scale_with_traded_notional_per_decision():
+    dec = pl.DataFrame({"symbol": ["X", "X", "X"], "day": [DECISION] * 3,
+                        "notional": [1_000.0, 1_000_000.0, 0.0]})
+    lab = label_decisions(dec, known_market(), PSE_FEES, ONE_Y)
+    assert lab["notional"].to_list() == [1_000.0, 1_000_000.0, 0.0]  # row order kept
+
+    def net(n):  # buy n at 100, sell at 150
+        return (1.5 * n - PSE_FEES.total(1.5 * n, "sell")) / (n + PSE_FEES.total(n, "buy")) - 1
+
+    assert lab["ret_1y"][0] == pytest.approx(net(1_000.0))
+    assert lab["ret_1y"][1] == pytest.approx(net(1_000_000.0))
+    assert lab["ret_1y"][0] < lab["ret_1y"][1]   # the commission minimum bites small trades
+    assert lab["label_1y"][1] == pytest.approx(net(1_000_000.0) - 0.1)  # benchmark: no fees
+    assert lab["label_1y"][2] is None            # nothing traded: no label
+    # without a notional column every row trades LabelConfig.notional
+    plain = label_decisions(dec.drop("notional"), known_market(), PSE_FEES, ONE_Y)
+    assert plain["ret_1y"].to_list() == pytest.approx([net(100_000.0)] * 3)
 
 
 def test_ten_year_null_past_data_end():

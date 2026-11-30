@@ -10,9 +10,15 @@ Definition, for a decision (symbol, day d, action, weight):
   the proceeds sit in cash at zero return until H. Delisted names are never dropped.
 - Stock leg after fees: buy `notional` PHP at entry paying `fees.total(., "buy")`, sell at
   exit paying `fees.total(., "sell")` (commission minimum, VAT, PSE and SCCP fees, sales
-  tax). net = (exit_gross - sell_fee) / (notional + buy_fee) - 1.
+  tax). net = (exit_gross - sell_fee) / (notional + buy_fee) - 1. `notional` is the PHP
+  the decision actually trades: the runner passes portfolio value x |target weight -
+  current weight| at the decision-day close, so the commission minimum bites small trades
+  and not large ones. Without a per-decision notional, `LabelConfig.notional` is used.
 - Benchmark leg (frictionless index): compounded daily index returns from the close of the
-  last trading day before entry to the last calendar day <= H.
+  last trading day before entry to the last calendar day <= H. The benchmark pays no fees
+  on purpose: it is the passive market return the decision is measured against, so the
+  label is the excess return net of the cost of making that trade. A benchmark with its own
+  entry fee would net out most of that cost and hide the drag of frequent small trades.
 - label = net - benchmark. label_risk = label / (std of daily excess returns over the
   window * sqrt(days in window)), an information-ratio style variant; null when the window
   has fewer than `min_obs` days or zero dispersion.
@@ -20,7 +26,7 @@ Definition, for a decision (symbol, day d, action, weight):
   d exists to enter on.
 
 The label describes holding the symbol from that decision's execution. It does not depend
-on action or weight: for a buy a positive label is good, for a sell a positive label is the
+on action, and on weight only through the traded notional (fees): for a buy a positive label is good, for a sell a positive label is the
 excess return given up. Downstream code decides how to score each action.
 
 Benchmark: `LabelConfig.benchmark` = "auto" (default) uses the PSEi series when its symbol
@@ -135,9 +141,9 @@ def benchmark_returns(bars_by_symbol: dict[str, list[Bar]], cfg: LabelConfig | N
     return name, cal, mean
 
 
-def _label_symbol(bars: list[Bar], days: np.ndarray, cal: np.ndarray, rb: np.ndarray,
-                  fees: FeeModel, cfg: LabelConfig) -> dict[str, np.ndarray]:
-    """Labels for one symbol at decision-day ordinals `days`."""
+def _label_symbol(bars: list[Bar], days: np.ndarray, notional: np.ndarray, cal: np.ndarray,
+                  rb: np.ndarray, fees: FeeModel, cfg: LabelConfig) -> dict[str, np.ndarray]:
+    """Labels for one symbol at decision-day ordinals `days`, trading `notional` PHP each."""
     bars = sorted(bars, key=lambda b: b.day)
     cut = _cutoff(bars)
     if cut is not None:
@@ -163,7 +169,7 @@ def _label_symbol(bars: list[Bar], days: np.ndarray, cal: np.ndarray, rb: np.nda
     entry = sd[jj]
     out["entry_day"] = np.where(ok, entry, -1)
     gi = np.searchsorted(cal, entry)
-    buy_fee = fees.total(cfg.notional, "buy")
+    ok &= np.isfinite(notional) & (notional > 0)
     last_ord = cal[-1]
     for h, years in cfg.horizons.items():
         hz = np.array([add_years(date.fromordinal(int(x)), years).toordinal() for x in entry],
@@ -173,9 +179,10 @@ def _label_symbol(bars: list[Bar], days: np.ndarray, cal: np.ndarray, rb: np.nda
         k = np.maximum(np.searchsorted(sd, stop, side="right") - 1, jj)
         for i in np.flatnonzero(ok & (hz <= last_ord) & (gi >= 1)):
             a, b = gi[i], ge[i]
-            exit_gross = cfg.notional * sc[k[i]] / so[jj[i]]
+            n_i = float(notional[i])
+            exit_gross = n_i * sc[k[i]] / so[jj[i]]
             net = (exit_gross - fees.total(float(exit_gross), "sell")) / (
-                cfg.notional + buy_fee) - 1.0
+                n_i + fees.total(n_i, "buy")) - 1.0
             rbw = rb[a:b + 1]
             bench = float(np.prod(1.0 + rbw)) - 1.0
             if not (np.isfinite(bench) and np.isfinite(net)):
@@ -192,30 +199,36 @@ def _label_symbol(bars: list[Bar], days: np.ndarray, cal: np.ndarray, rb: np.nda
     return out
 
 
-def label_pairs(pairs: Iterable[tuple[str, date]], bars_by_symbol: dict[str, list[Bar]],
+def label_pairs(pairs: Iterable[tuple[str, date] | tuple[str, date, float]],
+                bars_by_symbol: dict[str, list[Bar]],
                 fees: FeeModel, cfg: LabelConfig | None = None) -> pl.DataFrame:
-    """Labels for unique (symbol, decision day) pairs.
+    """Labels for unique (symbol, decision day[, notional]) keys.
 
-    Columns: symbol, day, entry_day, benchmark, and per horizon h: ret_h (stock, after
-    fees), bench_h, label_h (excess), label_risk_h. Labels are null, never extrapolated,
-    when the horizon runs past the end of data.
+    A pair without a notional trades `cfg.notional`. Columns: symbol, day, notional,
+    entry_day, benchmark, and per horizon h: ret_h (stock, after fees on `notional`),
+    bench_h, label_h (excess), label_risk_h. Labels are null, never extrapolated, when the
+    horizon runs past the end of data, and null when notional is not a positive number.
     """
     cfg = cfg or LabelConfig()
     name, cal, rb = benchmark_returns(bars_by_symbol, cfg)
-    by_sym: dict[str, list[date]] = {}
-    for s, d in sorted(set(pairs)):
-        by_sym.setdefault(s, []).append(d)
+    by_sym: dict[str, list[tuple[date, float]]] = {}
+    keys = {(p[0], p[1], float(p[2]) if len(p) > 2 else float(cfg.notional)) for p in pairs}
+    for s, d, n in sorted(keys, key=lambda t: (t[0], t[1], np.nan_to_num(t[2], nan=-1.0))):
+        by_sym.setdefault(s, []).append((d, n))
     frames = []
-    for s, ds in by_sym.items():
+    for s, dn in by_sym.items():
         if s not in bars_by_symbol:
             raise KeyError(f"no bars for decision symbol {s!r}")
+        ds = [d for d, _ in dn]
+        ns = np.array([n for _, n in dn], dtype=float)
         ords = np.array([d.toordinal() for d in ds], dtype=np.int64)
-        cols = _label_symbol(bars_by_symbol[s], ords, cal, rb, fees, cfg)
+        cols = _label_symbol(bars_by_symbol[s], ords, ns, cal, rb, fees, cfg)
         entry = [date.fromordinal(int(x)) if x > 0 else None for x in cols.pop("entry_day")]
-        df = pl.DataFrame({"symbol": [s] * len(ds), "day": ds, "entry_day": entry,
-                           **cols}, schema_overrides={"entry_day": pl.Date})
+        df = pl.DataFrame({"symbol": [s] * len(ds), "day": ds, "notional": ns,
+                           "entry_day": entry, **cols},
+                          schema_overrides={"entry_day": pl.Date})
         frames.append(df)
-    schema = {"symbol": pl.Utf8, "day": pl.Date, "entry_day": pl.Date}
+    schema = {"symbol": pl.Utf8, "day": pl.Date, "notional": pl.Float64, "entry_day": pl.Date}
     for h in cfg.horizons:
         for col in ("ret", "bench", "label", "label_risk"):
             schema[f"{col}_{h}"] = pl.Float64
@@ -226,7 +239,19 @@ def label_pairs(pairs: Iterable[tuple[str, date]], bars_by_symbol: dict[str, lis
 
 def label_decisions(decisions: pl.DataFrame, bars_by_symbol: dict[str, list[Bar]],
                     fees: FeeModel, cfg: LabelConfig | None = None) -> pl.DataFrame:
-    """Left-join labels onto a decision frame with at least `symbol` and `day` columns."""
-    pairs = zip(decisions["symbol"].to_list(), decisions["day"].to_list())
-    labels = label_pairs(pairs, bars_by_symbol, fees, cfg)
-    return decisions.join(labels, on=["symbol", "day"], how="left")
+    """Left-join labels onto a decision frame with at least `symbol` and `day` columns.
+
+    An optional `notional` column (PHP actually traded by each decision) sets the fees per
+    row; without it every row trades `cfg.notional`.
+    """
+    cfg = cfg or LabelConfig()
+    if "notional" in decisions.columns:
+        dec = decisions.with_columns(pl.col("notional").cast(pl.Float64))
+    else:
+        dec = decisions.with_columns(pl.lit(float(cfg.notional)).alias("notional"))
+    keys = zip(dec["symbol"].to_list(), dec["day"].to_list(), dec["notional"].to_list(),
+               strict=True)
+    labels = label_pairs(((s, d, np.nan if n is None else n) for s, d, n in keys),
+                         bars_by_symbol, fees, cfg)
+    return dec.join(labels, on=["symbol", "day", "notional"], how="left",
+                    maintain_order="left")
