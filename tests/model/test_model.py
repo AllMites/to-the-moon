@@ -402,3 +402,14 @@ def test_cli_fixture_end_to_end(tmp_path):
     assert df["model_action"].value_counts().height > 1  # acts, not hold everywhere
     assert main(["--fixture", "--out", str(out), "--predict-every", "5",
                  "--sizing", "rank"]) == 0
+
+
+def test_meta_records_normalised_gain_importances(wf):
+    _, meta = wf
+    imp = meta["importances_1y"]
+    fitted = {str(f["test_year"]) for f in meta["folds"] if f["fitted"]}
+    assert set(imp) == fitted and imp
+    for d in imp.values():
+        assert d and all(v >= 0 for v in d.values())
+        assert abs(sum(d.values()) - 1.0) < 1e-9 or sum(d.values()) == 0.0
+    assert all("importance" not in (f["hp_1y"] or {}) for f in meta["folds"])

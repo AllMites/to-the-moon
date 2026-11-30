@@ -147,8 +147,11 @@ def _fit_proba(train: pl.DataFrame, test: pl.DataFrame, horizon: str, feats: lis
     cols = _cols(cand, feats)
     final = LGBMClassifier(**_params(seed, cand, n_trees)).fit(_xy(train, cols), y)
     raw = final.predict_proba(_xy(test, cols))[:, 1]
+    gain = np.asarray(final.booster_.feature_importance("gain"), dtype=float)
     info.update({**cand, "n_estimators": n_trees,
-                 "calibration": used if cal is not None else "none"})
+                 "calibration": used if cal is not None else "none",
+                 "importance": {c: float(g / gain.sum()) if gain.sum() > 0 else 0.0
+                                for c, g in zip(cols, gain, strict=True)}})
     return raw, (cal(raw) if cal is not None else raw), info
 
 
@@ -259,10 +262,13 @@ def walk_forward(data: Dataset, *, seed: int = 0, sizing: str = "edge",
         raise ValueError(f"unknown calibration {calibration!r}, expected one of {CALIBRATIONS}")
     rows, feats = _rows_with_ranks(data)
     years = sorted(set(rows["day"].dt.year().to_list()))
-    blocks, folds = [], []
+    blocks, folds, importances = [], [], {}
     for y in years:
         trains = {h: walk_forward_train(rows, h, y, embargo_days) for h in HORIZONS}
         blk, infos = _predict_block(rows, feats, trains, y, seed, embargo_days, calibration)
+        imps = {h: (i or {}).pop("importance", None) for h, i in infos.items()}
+        if imps.get("1y") is not None:
+            importances[str(y)] = imps["1y"]
         folds.append({"test_year": y, "fitted": blk is not None,
                       **{f"n_train_{h}": trains[h].height for h in HORIZONS},
                       **{f"base_rate_{h}": base_rate(trains[h], h) for h in HORIZONS},
@@ -282,6 +288,9 @@ def walk_forward(data: Dataset, *, seed: int = 0, sizing: str = "edge",
             "inner_validation": f"last {VAL_DAYS} calendar days of each fold's training "
             "rows; earlier rows purged so their labels end before it; early stopping, "
             "hyperparameter choice (hp_* per fold) and calibrator use it only",
+            "importances_1y": importances, "importances_note": "per test year, LightGBM gain of "
+            "the final 1y model, normalised to sum 1; keys are model columns (rank_ prefix = "
+            "cross-sectional rank of the feature)",
             "calibration_report": _calibration_report(data, sized[sizing]) if blocks else None,
             "note_10y": "10y trains only on rows with a 10y label ending before the test "
                         "year: small, overlapping N; p_out_10y is null where no fold fits"}
