@@ -41,7 +41,8 @@ def offline(monkeypatch):
 
 
 def test_edge_pipeline(offline, tmp_path):
-    assert fetch.fetch_pse(None, None, tmp_path) == 1
+    rep = fetch.fetch_pse(None, None, tmp_path)
+    assert (len(rep.ok), rep.failed) == (1, [])  # was an int count; now a FetchReport
     assert universe(date(2005, 3, 22), root=tmp_path) == ["SM"]
     assert universe(date(2005, 3, 21), root=tmp_path) == []
     bar = fetch.edge_bars("SM", "599", "520").row(0, named=True)
@@ -57,3 +58,29 @@ def test_cpi_lagged_and_nan_dropped(offline, tmp_path):
     assert pts[0].as_of == date(2020, 2, 10)
     later = load_macro(["PH_CPI"], as_of=date(2021, 1, 1), root=tmp_path)["PH_CPI"]
     assert [p.period for p in later] == [date(2020, 1, 1), date(2020, 3, 1)]
+
+
+def _flaky_http(url, data=None, ctype=None, **_):
+    if "DisclosureCht" in url:
+        raise RuntimeError("fetch failed after 4 tries")
+    return fake_http(url, data, ctype)
+
+
+def test_failed_symbol_is_loud(offline, tmp_path, monkeypatch):
+    monkeypatch.setattr(fetch, "http", _flaky_http)
+    with pytest.raises(fetch.FetchIncomplete) as ei:
+        fetch.fetch_pse(None, None, tmp_path)
+    assert [n for n, _ in ei.value.report.failed] == ["SM"]
+    rep = fetch.fetch_pse(None, None, tmp_path, allow_partial=True)
+    assert rep.ok == [] and [n for n, _ in rep.failed] == ["SM"]
+
+
+def test_failed_macro_series_is_loud(offline, tmp_path, monkeypatch):
+    def boom():
+        raise RuntimeError("down")
+    monkeypatch.setattr(fetch, "MACRO_JOBS", {"PH_CPI": fetch.MACRO_JOBS["PH_CPI"], "VIX": boom})
+    with pytest.raises(fetch.FetchIncomplete) as ei:
+        fetch.fetch_macro(tmp_path)
+    assert ei.value.report.ok == ["PH_CPI"]
+    assert [n for n, _ in ei.value.report.failed] == ["VIX"]
+    assert fetch.fetch_macro(tmp_path, allow_partial=True).failed[0][0] == "VIX"
