@@ -9,3 +9,5 @@ data/
 *.parquet
 paper/build/
 .claude/
+!src/ttm/**/fixtures/*.csv
+!tests/**/*.csv
