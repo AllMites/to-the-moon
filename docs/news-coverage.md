@@ -47,3 +47,29 @@ robots.txt is not a licence. Text mining of archived articles for research may s
 ## Loader
 
 `ttm.news.load_news(start, end, as_of, source="fixture"|"gdelt")` returns `published_at, source, tone, goldstein, themes`, only rows with `published_at <= min(end, as_of)`. The `gdelt` source covers 2015-02-18 onward and fetches 15-minute GKG slots (one request per slot, so large ranges are slow; cache before bulk use). `published_at` is the batch stamp, an upper bound on true publication. The fixture is synthetic test data and not news.
+
+## Real news store (`data/news.parquet`, decision 25)
+
+Built by `python -m ttm.news.build --out data/news.parquet --workers 8 --resume`. The file is gitignored; rebuild it with that command (checkpoint in `data/news.checkpoint.jsonl`, one parquet part per slot in `data/news_parts/`).
+
+Sampling rule (state this in the paper): for every calendar day D from 2015-02-19 to 2026-11-27, fetch the GDELT 2 GKG slots at 00:00, 12:00 and 18:00 UTC. The pre-open news for trading day D is the slots at D-1 12:00, D-1 18:00 and D 00:00 UTC, all before the PSE open (01:30 UTC). That is 3 slots per day, 12,900 slots, about 3.1% of the 15-minute firehose. A row is kept when V2Locations contains `#RP#` (the loader's Philippines filter). `published_at` is the slot time; a row stamp later than the slot is clamped to it, so `published_at` is never after the slot. The store is a thin daily sample of Philippines-located rows, not all Philippines news. Missing (HTTP 404) and failed slots are gaps, recorded in the checkpoint and never filled. 8 parallel requests, 5 tries with exponential backoff, no throttling seen (the 1-slot-per-day fallback was not needed).
+
+Build of 2026-12-01: 2,380 s wall clock, 12,680 slots ok, 220 missing, 0 failed, 258,030 PH rows.
+
+| Year | Slots sampled | Slots ok | Missing (404) | Failed | PH rows | Days with data |
+|---|---|---|---|---|---|---|
+| 2015 | 948 | 942 | 6 | 0 | 29183 | 315 |
+| 2016 | 1098 | 1097 | 1 | 0 | 46514 | 366 |
+| 2017 | 1095 | 1062 | 33 | 0 | 41652 | 362 |
+| 2018 | 1095 | 1065 | 30 | 0 | 23897 | 365 |
+| 2019 | 1095 | 1094 | 1 | 0 | 18395 | 365 |
+| 2020 | 1098 | 1022 | 76 | 0 | 17153 | 360 |
+| 2021 | 1095 | 1084 | 11 | 0 | 13345 | 365 |
+| 2022 | 1095 | 1092 | 3 | 0 | 11157 | 364 |
+| 2023 | 1095 | 1089 | 6 | 0 | 16303 | 364 |
+| 2024 | 1098 | 1098 | 0 | 0 | 13667 | 366 |
+| 2025 | 1095 | 1042 | 53 | 0 | 13388 | 348 |
+| 2026 | 993 | 993 | 0 | 0 | 13376 | 331 |
+| all | 12900 | 12680 | 220 | 0 | 258030 | 4271 |
+
+"Days with data" counts calendar days (UTC) with at least one PH row; days with none are gaps, not zero-news days. Row counts fall over time (2016 peak, about 13k from 2021), so tone averages from different years rest on different sample sizes.
