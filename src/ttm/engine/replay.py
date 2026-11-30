@@ -8,7 +8,8 @@ Each trading day d (union of all bar days in [start, end]):
      and returns Decisions, which become
      orders for the symbol's next bar. No order ever fills on the bar it was decided on.
 
-Shares are fractional (no PSE board lots). Decision.weight is a target fraction of
+Orders below fees.min_order_value (gross PHP) are skipped, except a full exit
+(weight 0) and delisting liquidation. Shares are fractional (no PSE board lots). Decision.weight is a target fraction of
 portfolio value: "buy" only raises a position, "sell" only lowers it, "hold" is ignored.
 """
 from __future__ import annotations
@@ -222,6 +223,9 @@ def _fill(d: Decision, k: int, px: float, port: float, cash: float, holdings: np
         gross = min(target - held_value, fees.max_buy_gross(cash))
         if gross <= _EPS:
             return cash, None
+        if gross < fees.min_order_value:
+            skipped.append(Skipped(d.symbol, today, "buy", "below_min_order_value"))
+            return cash, None
         qty = gross / px
         fee = fees.total(gross, "buy")
         holdings[k] += qty
@@ -229,6 +233,9 @@ def _fill(d: Decision, k: int, px: float, port: float, cash: float, holdings: np
     if d.action == "sell" and target < held_value - _EPS:
         qty = holdings[k] if d.weight == 0.0 else holdings[k] - target / px
         gross = qty * px
+        if gross < fees.min_order_value and d.weight != 0.0:  # full exits are exempt
+            skipped.append(Skipped(d.symbol, today, "sell", "below_min_order_value"))
+            return cash, None
         fee = fees.total(gross, "sell")
         if cash + gross - fee < 0.0:  # fees exceed proceeds and cash cannot cover it
             skipped.append(Skipped(d.symbol, today, "sell", "fees_exceed_proceeds"))

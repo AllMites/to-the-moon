@@ -17,6 +17,7 @@ class FeeModel:
     pse_fee_rate: float
     sccp_fee_rate: float
     sales_tax_rate: float
+    min_order_value: float = 0.0  # PHP; engine ignores smaller orders (no-trade band)
 
     def __post_init__(self) -> None:
         for name, value in vars(self).items():
@@ -72,4 +73,5 @@ def load_fees(path: str | Path | None = None) -> FeeModel:
         pse_fee_rate=float(cfg["exchange"]["pse_fee_rate"]),
         sccp_fee_rate=float(cfg["exchange"]["sccp_fee_rate"]),
         sales_tax_rate=float(cfg["tax"]["sales_tax_rate"]),
+        min_order_value=float(cfg["trading"]["min_order_value"]),
     )
