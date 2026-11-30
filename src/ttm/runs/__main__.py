@@ -1,0 +1,62 @@
+"""python -m ttm.runs [--fixture|--real] --out data/runs.parquet
+
+--fixture builds the synthetic dataset in a temp dir; --real reads the store (TTM_DATA_DIR or
+data/). Real prices start 2009-08, so label_10y is null for decisions after about 2015-2016.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from ttm.data import fixtures, store
+from ttm.engine import load_fees
+from ttm.labels import LabelConfig
+from ttm.runs.runner import DEFAULT_ARCHETYPES, DEFAULT_CASH, default_specs, load_all, run_grid
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m ttm.runs", description=__doc__)
+    src = ap.add_mutually_exclusive_group()
+    src.add_argument("--fixture", action="store_true", help="synthetic data (default)")
+    src.add_argument("--real", action="store_true", help="real store under --root")
+    ap.add_argument("--root", default=None, help="data root for --real (default data/)")
+    ap.add_argument("--out", default="data/runs.parquet")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--workers", type=int, default=None)
+    ap.add_argument("--every-months", type=int, default=3, help="months between start dates")
+    ap.add_argument("--archetypes", default=",".join(DEFAULT_ARCHETYPES))
+    ap.add_argument("--benchmark", default="auto", help='"auto", "EW" or an index symbol')
+    ap.add_argument("--fees", default=None, help="fees toml (default config/fees.toml)")
+    ap.add_argument("--cash", type=float, default=DEFAULT_CASH)
+    ap.add_argument("--limit", type=int, default=None, help="only the first N runs")
+    a = ap.parse_args(argv)
+
+    t0 = time.perf_counter()
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(a.root) if a.real and a.root else (
+            store.default_root() if a.real else fixtures.build(Path(tmp) / "fixture"))
+        bars = load_all(root)
+        if not bars:
+            print(f"no bars under {root}", file=sys.stderr)
+            return 1
+        specs = default_specs(bars, tuple(a.archetypes.split(",")), a.seed, a.every_months)
+        if a.limit is not None:
+            specs = specs[: a.limit]
+        table = run_grid(bars, specs, load_fees(a.fees), a.cash, a.workers, root,
+                         LabelConfig(benchmark=a.benchmark))
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    table.write_parquet(out)
+    n10 = table["label_10y"].is_not_null().sum()
+    n1 = table["label_1y"].is_not_null().sum()
+    print(f"{len(specs)} runs, {table.height} decisions, label_1y {n1}, label_10y {n10}, "
+          f"benchmark {table['benchmark'][0] if table.height else '-'}, "
+          f"{time.perf_counter() - t0:.1f}s -> {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

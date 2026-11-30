@@ -1,0 +1,191 @@
+"""Run archetype x param grid x start dates through the engine and label every decision.
+
+Output (one row per buy/sell decision; "hold" decisions are no-ops in the engine and are
+not recorded): run_id, archetype, params_id, start, symbol, day, action, weight,
+label_1y, label_10y, label_risk_1y, label_risk_10y, benchmark.
+
+Labels come from `ttm.labels` (see its docstring for the definition). They are computed in
+the parent process from the full price history, after all runs finish; the policies inside
+the engine only ever see point-in-time history.
+
+DATA CAVEAT: real prices start 2009-08 (PSE EDGE floor), so on real data label_10y is null
+for decisions after about 2015-2016. Nulls are written as nulls, never extrapolated. The
+fixture (2010-2020) only has 10y labels for decisions in 2010.
+
+Not run: the news archetype (needs a point-in-time news signal from the news/feature lanes).
+Index symbols (PSEI) are benchmark-only and never traded.
+
+Determinism: run order, params, and seeds depend only on the data and `seed`; multiprocessing
+uses an ordered map, so two runs with the same inputs write identical tables.
+"""
+from __future__ import annotations
+
+import dataclasses
+import multiprocessing as mp
+import os
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import polars as pl
+
+from ttm.archetypes import ARCHETYPES
+from ttm.contracts import Bar, Decision, Policy
+from ttm.data import store
+from ttm.engine import FeeModel, load_fees
+from ttm.engine import run as engine_run
+from ttm.labels import INDEX_SYMBOLS, LabelConfig, label_decisions
+
+DEFAULT_ARCHETYPES = ("momentum", "disposition", "dca", "buyhold")
+DEFAULT_CASH = 1_000_000.0
+
+
+@dataclass(frozen=True)
+class RunSpec:
+    run_id: int
+    archetype: str
+    params: Any
+    params_id: str
+    start: date
+
+
+class Recorder:
+    """Policy wrapper that records every non-hold decision the inner policy makes."""
+
+    def __init__(self, inner: Policy):
+        self.inner = inner
+        self.name = inner.name
+        self.log: list[Decision] = []
+
+    def decide(self, today: date, history: dict[str, list[Bar]], cash: float,
+               holdings: dict[str, float]) -> list[Decision]:
+        out = self.inner.decide(today, history, cash, holdings) or []
+        self.log.extend(d for d in out if d.action != "hold")
+        return out
+
+
+def params_id(params: Any) -> str:
+    """Stable readable id: field=value pairs in declaration order."""
+    return ";".join(f"{f.name}={getattr(params, f.name)}" for f in dataclasses.fields(params))
+
+
+def quarter_starts(days: list[date], last_start: date, every_months: int = 3) -> list[date]:
+    """First trading day on or after each period start, up to `last_start`."""
+    if not days:
+        return []
+    out, y, m = [], days[0].year, days[0].month
+    i = 0
+    while True:
+        target = date(y, m, 1)
+        if target > last_start:
+            break
+        while i < len(days) and days[i] < target:
+            i += 1
+        if i == len(days) or days[i] > last_start:
+            break
+        if not out or days[i] != out[-1]:
+            out.append(days[i])
+        m += every_months
+        y, m = y + (m - 1) // 12, (m - 1) % 12 + 1
+    return out
+
+
+def build_specs(starts: list[date], archetypes: tuple[str, ...] = DEFAULT_ARCHETYPES,
+                seed: int = 0) -> list[RunSpec]:
+    """Archetype x params grid x start date. `seed` shifts every params seed."""
+    specs: list[RunSpec] = []
+    for name in archetypes:
+        if name == "news":
+            raise ValueError("news archetype needs a news signal; not supported here")
+        pcls, _ = ARCHETYPES[name]
+        for p in pcls.grid():
+            p = dataclasses.replace(p, seed=p.seed + 1000 * seed)
+            pid = params_id(p)
+            for s in starts:
+                specs.append(RunSpec(len(specs), name, p, pid, s))
+    return specs
+
+
+# ---- worker side -------------------------------------------------------------------------
+
+_W: dict[str, Any] = {}
+
+
+def load_all(root: Path | str) -> dict[str, list[Bar]]:
+    return {s: b for s, b in store.load_bars(None, date(1900, 1, 1), date(2100, 1, 1),
+                                             root=root).items() if b}
+
+
+def _init(bars: dict[str, list[Bar]] | None, root: str | None, fees: FeeModel, cash: float,
+          end: date, index_symbols: tuple[str, ...]) -> None:
+    if bars is None:
+        bars = load_all(root)
+    _W["bars"] = {s: b for s, b in bars.items() if s not in index_symbols}
+    _W["fees"], _W["cash"], _W["end"] = fees, cash, end
+
+
+def run_one(spec: RunSpec) -> list[tuple]:
+    _, pol_cls = ARCHETYPES[spec.archetype]
+    rec = Recorder(pol_cls(spec.params))
+    engine_run(rec, _W["bars"], spec.start, _W["end"], _W["cash"], _W["fees"])
+    return [(spec.run_id, d.symbol, d.day, d.action, float(d.weight)) for d in rec.log]
+
+
+# ---- driver ------------------------------------------------------------------------------
+
+def run_grid(bars: dict[str, list[Bar]], specs: list[RunSpec], fees: FeeModel,
+             cash: float = DEFAULT_CASH, workers: int | None = None,
+             root: Path | str | None = None, label_cfg: LabelConfig | None = None
+             ) -> pl.DataFrame:
+    """Run every spec and return the labeled decision table.
+
+    With workers > 1 and `root` given, each worker loads bars from `root` itself (cheaper
+    than pickling them); otherwise bars are sent to workers.
+    """
+    cfg = label_cfg or LabelConfig()
+    end = max(b.day for v in bars.values() for b in v)
+    init_args = (None if (root is not None) else bars, str(root) if root else None,
+                 fees, cash, end, cfg.index_symbols)
+    workers = workers or os.cpu_count() or 1
+    rows: list[tuple] = []
+    if workers <= 1 or len(specs) <= 1:
+        _init(bars, None, fees, cash, end, cfg.index_symbols)
+        for s in specs:
+            rows.extend(run_one(s))
+    else:
+        chunk = max(1, len(specs) // (workers * 8))
+        with mp.get_context("spawn").Pool(workers, _init, init_args) as pool:
+            for part in pool.imap(run_one, specs, chunksize=chunk):
+                rows.extend(part)
+    dec = pl.DataFrame(rows, schema={"run_id": pl.Int64, "symbol": pl.Utf8, "day": pl.Date,
+                                     "action": pl.Utf8, "weight": pl.Float64}, orient="row")
+    meta = pl.DataFrame({"run_id": [s.run_id for s in specs],
+                         "archetype": [s.archetype for s in specs],
+                         "params_id": [s.params_id for s in specs],
+                         "start": [s.start for s in specs]},
+                        schema={"run_id": pl.Int64, "archetype": pl.Utf8,
+                                "params_id": pl.Utf8, "start": pl.Date})
+    dec = dec.join(meta, on="run_id", how="left", maintain_order="left")
+    labeled = label_decisions(dec, bars, fees, cfg)
+    cols = ["run_id", "archetype", "params_id", "start", "symbol", "day", "action", "weight"]
+    cols += [f"label_{h}" for h in cfg.horizons] + [f"label_risk_{h}" for h in cfg.horizons]
+    cols += ["benchmark"]
+    return labeled.select(cols)
+
+
+def default_specs(bars: dict[str, list[Bar]], archetypes: tuple[str, ...] = DEFAULT_ARCHETYPES,
+                  seed: int = 0, every_months: int = 3,
+                  index_symbols: tuple[str, ...] = INDEX_SYMBOLS) -> list[RunSpec]:
+    """Start dates every `every_months` months, the last at least one year before data end."""
+    days = sorted({b.day for s, v in bars.items() if s not in index_symbols for b in v})
+    if not days:
+        return []
+    end = days[-1]
+    last_start = end.replace(year=end.year - 1) if not (end.month == 2 and end.day == 29) \
+        else end.replace(year=end.year - 1, day=28)
+    return build_specs(quarter_starts(days, last_start, every_months), archetypes, seed)
+
+
+__all__ = ["DEFAULT_ARCHETYPES", "Recorder", "RunSpec", "build_specs", "default_specs",
+           "load_all", "load_fees", "params_id", "quarter_starts", "run_grid", "run_one"]
