@@ -55,20 +55,30 @@ def build_dataset(bars: dict[str, list[Bar]], root: Path | str, *,
                   news: pl.DataFrame | None = None, train_every: int = 5,
                   predict_every: int = 1, start: date | None = None,
                   end: date | None = None) -> Dataset:
-    """Rows for every `predict_every`-th trading day where the symbol has a bar (index
-    symbols excluded). Every `train_every`-th of those calendar days is a training row and
-    gets labels; the stride thins overlapping, autocorrelated label windows."""
+    """Rows for every `predict_every`-th trading day between a symbol's first and last bar
+    (index symbols excluded). Every `train_every`-th of those calendar days on which the
+    symbol has a bar is a training row and gets labels; the stride thins overlapping,
+    autocorrelated label windows."""
     if train_every % predict_every:
         raise ValueError("train_every must be a multiple of predict_every")
     cal = _days(bars, start, end)
     pred_days = cal[::predict_every]
     train_days = set(cal[::train_every])
     symbols = sorted(s for s, v in bars.items() if v and s not in INDEX_SYMBOLS)
+    # Prediction rows cover every day inside a symbol's listed span, not only days it traded:
+    # archetypes decide on illiquid PSE names from their last close (8.8% of executed real
+    # decisions fell on a no-bar day). Training rows still need a bar that day.
     have = {(s, b.day) for s in symbols for b in bars[s]}
+    span = {s: (min(b.day for b in bars[s]), max(b.day for b in bars[s])) for s in symbols}
     feats = feature_table(symbols, pred_days, root=root, news=news)
-    feats = feats.filter(pl.Series([(s, d) in have for s, d in
-                                    zip(feats["symbol"], feats["day"], strict=True)]))
-    feats = feats.with_columns(pl.col("day").is_in(sorted(train_days)).alias("is_train"))
+    keys = list(zip(feats["symbol"], feats["day"], strict=True))
+    feats = feats.with_columns(
+        pl.Series("_bar", [k in have for k in keys], pl.Boolean),
+        pl.Series("_listed", [span[s][0] <= d <= span[s][1] for s, d in keys], pl.Boolean),
+    ).filter(pl.col("_listed"))
+    feats = feats.with_columns(
+        (pl.col("day").is_in(sorted(train_days)) & pl.col("_bar")).alias("is_train")
+    ).drop("_bar", "_listed")
     tr = feats.filter(pl.col("is_train"))
     lab = label_pairs(zip(tr["symbol"], tr["day"], strict=True), bars, FeeModel.zero(),
                       LabelConfig())

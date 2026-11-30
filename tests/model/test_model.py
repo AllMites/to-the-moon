@@ -160,6 +160,19 @@ def test_midyear_scramble_leaves_earlier_days(root, wf, tmp_path):
     assert a.equals(b)
 
 
+def test_no_bar_day_gets_prediction_row_not_training_row(root):
+    """Archetypes trade illiquid names on days without a bar; the grader needs a row."""
+    bars, r = load_store(root)
+    s = min(bars)
+    gap = bars[s][40].day
+    bars = {**bars, s: [b for b in bars[s] if b.day != gap]}
+    ds = build_dataset(bars, r, start=bars[s][0].day, end=bars[s][80].day)
+    row = ds.rows.filter((pl.col("symbol") == s) & (pl.col("day") == gap))
+    assert row.height == 1 and not row["is_train"][0]
+    assert ds.rows.filter(pl.col("is_train"))["label_1y"].null_count() < ds.rows.filter(
+        pl.col("is_train")).height
+
+
 def test_deterministic_with_seed(data, wf):
     again, _ = walk_forward(data, seed=0)
     assert again.equals(wf[0])
