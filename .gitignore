@@ -2,7 +2,7 @@
 __pycache__/
 .env
 *.csv
-data/
+/data/
 .venv/
 .pytest_cache/
 .ruff_cache/
