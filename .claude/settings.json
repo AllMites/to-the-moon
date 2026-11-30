@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "node .claude/hooks/sync.js start", "timeout": 30, "statusMessage": "Syncing with the repo..." }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node .claude/hooks/sync.js stop", "timeout": 20 }] }
+    ]
+  }
+}

@@ -8,6 +8,7 @@ data/
 .ruff_cache/
 *.parquet
 paper/build/
-.claude/
 !src/ttm/**/fixtures/*.csv
 !tests/**/*.csv
+.claude/worktrees/
+.claude/settings.local.json
