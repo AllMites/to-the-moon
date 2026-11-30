@@ -116,6 +116,48 @@ def test_deterministic_and_table(root):
     assert a.height == 4 and a["symbol"].to_list() == ["AAA", "AAA", "BBB", "BBB"]
 
 
+def _table_per_row(symbols, days, as_of=None, **kw) -> pl.DataFrame:
+    """The pre-optimisation feature_table: one build_features call per row."""
+    rows = [{"symbol": s, "day": d, **build_features(s, d, as_of, **kw)}
+            for s in sorted(symbols) for d in sorted(days)]
+    schema = {"symbol": pl.Utf8, "day": pl.Date, **dict.fromkeys(FEATURES, pl.Float64)}
+    return pl.DataFrame(rows, schema=schema)
+
+
+@pytest.mark.parametrize("as_of", [None, date(2016, 6, 20)])
+def test_feature_table_equals_per_row_path(root, as_of):
+    rng = np.random.default_rng(5)
+    all_days = fixtures.trading_days(date(2010, 1, 4), date(2020, 12, 31))
+    days = sorted({all_days[int(i)] for i in rng.integers(len(all_days), size=25)})
+    days += [date(2012, 6, 1), date(2016, 6, 1), date(2016, 6, 1)]  # IPO day, a duplicate
+    days += [d for d in all_days if date(2016, 5, 30) <= d <= date(2016, 8, 5)]  # CPI revision
+    days += [d for d in all_days if date(2014, 5, 1) <= d <= date(2014, 5, 20)]  # bar fix
+    syms = [*fixtures.SPECS, "NOPE", "AAA"]  # every fixture name, an unknown, a duplicate
+    fast = feature_table(syms, days, as_of, root=root, news=_news())
+    slow = _table_per_row(syms, days, as_of, root=root, news=_news())
+    assert fast.height == len(syms) * len(days)
+    assert fast.equals(slow)
+
+
+def test_feature_table_sees_bar_corrections_only_after_their_as_of(root, tmp_path):
+    """Correction rows: the table must pick the newest revision with as_of <= the row's as_of."""
+    dst = tmp_path / "corr"
+    dst.mkdir()
+    for name in (store.BARS, store.MACRO, store.LISTINGS):
+        (dst / name).write_bytes((root / name).read_bytes())
+    bars = pl.read_parquet(dst / store.BARS)
+    fixed = bars.filter((pl.col("symbol") == "AAA")
+                        & pl.col("day").is_between(date(2015, 3, 2), date(2015, 3, 6)))
+    store.save_bars(fixed.with_columns(pl.col("close") * 1.5,
+                                       pl.col("as_of") + timedelta(days=60)), dst)
+    days = [date(2015, 3, 6), date(2015, 4, 1), date(2015, 6, 1), date(2015, 9, 1)]
+    for as_of in (None, date(2015, 5, 1)):
+        fast = feature_table(["AAA", "BBB"], days, as_of, root=dst)
+        assert fast.equals(_table_per_row(["AAA", "BBB"], days, as_of, root=dst))
+    assert not feature_table(["AAA"], days, root=dst).equals(feature_table(["AAA"], days,
+                                                                           root=root))
+
+
 def test_jev_off_by_default(monkeypatch):
     monkeypatch.delenv("TTM_JEV_API_KEY", raising=False)
     with pytest.raises(NotImplementedError):

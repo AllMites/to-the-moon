@@ -18,8 +18,9 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ttm.data import load_bars, load_macro
+from ttm.data import load_bars, load_macro, store
 
+MACRO_SERIES = ["BSP_RATE", "PH_CPI", "PHP_USD", "OIL_BRENT", "SP500", "VIX"]
 NEWS_START = date(2013, 4, 1)
 NEWS_CUTOFF_UTC = time(8, 0)
 LOOKBACK_DAYS = 420  # calendar days of bars: covers 252 trading days with slack
@@ -38,12 +39,15 @@ def _fin(x: float | None) -> float | None:
 
 
 def _market(bars: list) -> dict[str, float | None]:
+    return _market_arrays(np.array([b.close for b in bars], float),
+                          np.array([b.volume for b in bars], float))
+
+
+def _market_arrays(close: np.ndarray, vol: np.ndarray) -> dict[str, float | None]:
     out: dict[str, float | None] = dict.fromkeys(MARKET)
-    if not bars:
-        return out
-    close = np.array([b.close for b in bars], float)
-    vol = np.array([b.volume for b in bars], float)
     n = len(close)
+    if not n:
+        return out
     for k in (5, 21, 63, 252):
         if n > k and close[-1 - k] > 0:
             out[f"mom_{k}"] = _fin(close[-1] / close[-1 - k] - 1)
@@ -141,7 +145,7 @@ def build_features(symbol: str, day: date, as_of: date | None = None, *,
     """
     q = day if as_of is None else min(as_of, day)
     bars = load_bars([symbol], day - timedelta(days=LOOKBACK_DAYS), day, q, root).get(symbol, [])
-    macro = load_macro(["BSP_RATE", "PH_CPI", "PHP_USD", "OIL_BRENT", "SP500", "VIX"], q,
+    macro = load_macro(MACRO_SERIES, q,
                        day - timedelta(days=MACRO_DAYS), root)
     return {**_market(bars), **_macro(macro, day), **_news(news, day, q)}
 
@@ -149,8 +153,50 @@ def build_features(symbol: str, day: date, as_of: date | None = None, *,
 def feature_table(symbols: list[str], days: list[date], as_of: date | None = None, *,
                   root: Path | str | None = None,
                   news: pl.DataFrame | None = None) -> pl.DataFrame:
-    """One row per (symbol, day): columns symbol, day, then FEATURES. Deterministic order."""
-    rows = [{"symbol": s, "day": d, **build_features(s, d, as_of, root=root, news=news)}
-            for s in sorted(symbols) for d in sorted(days)]
+    """One row per (symbol, day): columns symbol, day, then FEATURES. Deterministic order.
+
+    Same values as calling `build_features` per row, but the store is read once: bars once
+    per symbol (all revisions, then the per-row as_of filter in memory), macro and news once,
+    with macro and news features computed once per day.
+    """
+    days = sorted(days)
+    r = store._root(root)
+    macro_df = store._read(r, store.MACRO, store.MACRO_SCHEMA).filter(
+        pl.col("series").is_in(MACRO_SERIES))
+    news_n = None if news is None else _utc_naive(news)
+    qs = {d: d if as_of is None else min(as_of, d) for d in days}
+    per_day = {d: {**_macro(_macro_points(macro_df, d, qs[d]), d),
+                   **_news(news_n, d, qs[d])} for d in days}
+    bars_df = store._read(r, store.BARS, store.BAR_SCHEMA)
+    rows = []
+    arrays: dict[str, tuple[np.ndarray, ...]] = {}
+    for s in sorted(symbols):
+        if s not in arrays:  # load once per symbol; duplicates in `symbols` reuse it
+            b = bars_df.filter(pl.col("symbol") == s).sort(["day", "as_of"])
+            arrays[s] = (np.array([x.toordinal() for x in b["day"].to_list()], dtype=np.int64),
+                         np.array([x.toordinal() for x in b["as_of"].to_list()], dtype=np.int64),
+                         b["close"].to_numpy().astype(float),
+                         b["volume"].to_numpy().astype(float))
+        b_day, b_asof, b_close, b_vol = arrays[s]
+        for d in days:
+            lo = np.searchsorted(b_day, (d - timedelta(days=LOOKBACK_DAYS)).toordinal())
+            hi = np.searchsorted(b_day, d.toordinal(), side="right")
+            idx = np.arange(lo, hi)[b_asof[lo:hi] <= qs[d].toordinal()]
+            # newest revision per day: rows are sorted by (day, as_of), keep each day's last
+            idx = idx[np.r_[b_day[idx][1:] != b_day[idx][:-1], True]] if len(idx) else idx
+            rows.append({"symbol": s, "day": d,
+                         **_market_arrays(b_close[idx], b_vol[idx]), **per_day[d]})
     schema = {"symbol": pl.Utf8, "day": pl.Date, **dict.fromkeys(FEATURES, pl.Float64)}
-    return pl.DataFrame(rows, schema=schema)
+    return pl.DataFrame(rows, schema=schema).select(["symbol", "day", *FEATURES])
+
+
+def _macro_points(df: pl.DataFrame, day: date, q: date) -> dict[str, list]:
+    """In-memory twin of ttm.data.load_macro(MACRO_SERIES, q, day - MACRO_DAYS)."""
+    df = df.filter((pl.col("as_of") <= q) & (pl.col("period") >= day - timedelta(days=MACRO_DAYS)))
+    df = (df.sort(["series", "period", "as_of"])
+            .unique(subset=["series", "period"], keep="last", maintain_order=True))
+    out: dict[str, list] = {s: [] for s in MACRO_SERIES}
+    for row in df.iter_rows(named=True):
+        out[row["series"]].append(
+            store.MacroPoint(row["series"], row["period"], row["value"], row["as_of"]))
+    return out
