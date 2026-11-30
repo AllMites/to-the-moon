@@ -143,6 +143,23 @@ def test_future_scramble_leaves_past_predictions(root, wf, tmp_path):
     assert not wf[0].filter(later).equals(pred2.filter(later))  # the scramble did bite
 
 
+def test_midyear_scramble_leaves_earlier_days(root, wf, tmp_path):
+    """Scrambling prices after mid-year Y may change predictions only on later days.
+
+    The year-end scramble above cannot see a missing purge (no 1y label from before Y ends
+    after Y). Here training labels of fold Y end inside the scrambled part of Y unless
+    purged, so a missing purge changes every fold-Y prediction, and feature lookahead of a
+    single day changes the predictions just before the cutoff."""
+    cut = date(Y, 6, 30)
+    other = _scramble_after(root, tmp_path / "scr", cut)
+    bars, r = load_store(other)
+    pred2, _ = walk_forward(build_dataset(bars, r, predict_every=5, train_every=5), seed=0)
+    keep = pl.col("day") <= cut
+    a, b = wf[0].filter(keep), pred2.filter(keep)
+    assert a.filter(pl.col("fold_year") == Y).height > 0
+    assert a.equals(b)
+
+
 def test_deterministic_with_seed(data, wf):
     again, _ = walk_forward(data, seed=0)
     assert again.equals(wf[0])
