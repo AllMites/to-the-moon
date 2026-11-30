@@ -60,6 +60,8 @@ def test_paired_difference_uses_same_blocks():
     r = stats.block_ratios({"a": (x, one), "b": (x * 0.5, one)}, blocks, n_resamples=300)
     d = stats.diff_boot(r["a"], r["b"])
     assert abs(d.est - 0.5 * x.mean()) < 1e-12 and d.lo <= d.est <= d.hi
+    # paired: a - 0.5a on the SAME draws is exactly half of a in every replicate
+    assert np.allclose(d.reps, 0.5 * r["a"].reps)
 
 
 def test_auc_matches_exact_rank_auc_and_ci_contains_it():
