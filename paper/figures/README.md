@@ -20,3 +20,4 @@ The evaluation lane must script every item below and write it to this directory 
 | `tab05_main_results.csv` | Table | Grader metrics (accuracy, AUC, Brier) on held-out archetypes and held-out years, with naive and price-only baselines. |
 | `tab06_robustness.csv` | Table | Block-bootstrap and regime-resampled path results. |
 | `tab07_real_proxy_check.csv` | Table | Comparison against real contest data, if obtained. If not, leave empty and set `{{real_data_status}}` to "none". |
+| `tab08_news_ablation.csv` | Table | News ablation: Brier, AUC, ECE and mean return gap for the price-only and +news models, all archetypes and each archetype, with the paired block-bootstrap difference (news minus price-only). The news archetype is small; read its N. |

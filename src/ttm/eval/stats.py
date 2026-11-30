@@ -124,3 +124,32 @@ def block_auc(p, y, blocks, *, n_resamples: int = N_RESAMPLES, seed: int = SEED,
     reps = _auc_from_counts(w @ pos, w @ neg)
     lo, hi = _interval(reps, level)
     return Boot(est, lo, hi, len(p), nb, reps)
+
+
+def block_ece(p, y, blocks, *, n_resamples: int = N_RESAMPLES, seed: int = SEED,
+              level: float = LEVEL, bins: int = 10) -> Boot:
+    """Expected calibration error (equal-width bins) with block bootstrap.
+
+    ECE = sum over bins of n_b * |mean p_b - rate_b| / N = sum_b |sum p - sum y| / N, so each
+    resample is a weighted sum of per-block, per-bin sums (same weights as block_ratios)."""
+    p = np.asarray(p, dtype=float)
+    y = np.asarray(y, dtype=float)
+    codes, nb = _blocks(blocks)
+    if nb == 0:
+        nan = float("nan")
+        return Boot(nan, nan, nan, 0, 0)
+    b = np.clip((p * bins).astype(int), 0, bins - 1)
+    sp, sy, sn = (np.zeros((nb, bins)) for _ in range(3))
+    np.add.at(sp, (codes, b), p)
+    np.add.at(sy, (codes, b), y)
+    np.add.at(sn, (codes, b), 1.0)
+
+    def ece(w: np.ndarray) -> np.ndarray:
+        return np.abs(w @ sp - w @ sy).sum(axis=1) / (w @ sn).sum(axis=1)
+
+    est = float(ece(np.ones((1, nb)))[0])
+    if nb < 2:
+        return Boot(est, float("nan"), float("nan"), len(p), nb)
+    reps = ece(block_weights(nb, n_resamples, seed).astype(float))
+    lo, hi = _interval(reps, level)
+    return Boot(est, lo, hi, len(p), nb, reps)

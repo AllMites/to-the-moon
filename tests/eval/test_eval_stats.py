@@ -74,3 +74,37 @@ def test_auc_matches_exact_rank_auc_and_ci_contains_it():
         / (len(pos) * len(neg))
     assert abs(b.est - exact) < 0.002  # binning only
     assert b.lo <= b.est <= b.hi and b.est > 0.6
+
+
+def test_ece_matches_direct_computation_and_ci_contains_it():
+    rng = np.random.default_rng(7)
+    n = 4000
+    p = rng.uniform(0.05, 0.95, n)
+    y = (rng.random(n) < np.clip(p + 0.05, 0, 1)).astype(float)
+    blocks = rng.integers(0, 9, n)
+    b = stats.block_ece(p, y, blocks, n_resamples=300, seed=2)
+    bins = np.clip((p * 10).astype(int), 0, 9)
+    direct = sum(abs(p[bins == k].mean() - y[bins == k].mean()) * (bins == k).sum()
+                 for k in range(10)) / n
+    assert abs(b.est - direct) < 1e-12 and b.lo <= b.est <= b.hi
+    assert stats.block_ece(p, y, blocks, n_resamples=300, seed=2).lo == b.lo  # seeded
+
+
+def test_paired_difference_ci_contains_estimate_and_is_seeded():
+    rng = np.random.default_rng(11)
+    n = 3000
+    y = rng.random(n) < 0.3
+    blocks = rng.integers(0, 10, n)
+    good = np.clip(0.3 + 0.25 * y + rng.normal(0, 0.15, n), 0, 1)
+    noisy = np.clip(good + rng.normal(0, 0.1, n), 0, 1)
+    one = np.ones(n)
+    spec = {"a": ((good - y) ** 2, one), "b": ((noisy - y) ** 2, one)}
+    r = stats.block_ratios(spec, blocks, n_resamples=400, seed=4)
+    d = stats.diff_boot(r["b"], r["a"])
+    assert d.lo <= d.est <= d.hi and d.est > 0  # the noisier score has the larger Brier
+    r2 = stats.block_ratios(spec, blocks, n_resamples=400, seed=4)
+    d2 = stats.diff_boot(r2["b"], r2["a"])
+    assert (d.lo, d.hi) == (d2.lo, d2.hi)
+    ra, rb = (stats.block_auc(v, y, blocks, n_resamples=400, seed=4) for v in (good, noisy))
+    da = stats.diff_boot(rb, ra)
+    assert da.lo <= da.est <= da.hi and da.est < 0

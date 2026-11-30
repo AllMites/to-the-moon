@@ -70,4 +70,13 @@ def make_fixture(seed: int = 0) -> dict:
         "as_of": [d for _ in SYMBOLS for d in (days[0], days[-1])], "source": "pse_edge"})
     meta = {"folds": [{"test_year": y, "fitted": True, "base_rate_1y": base[y],
                        "base_rate_10y": None} for y in YEARS], "source": "fixture"}
-    return {"runs": pl.concat(runs), "preds": preds, "macro": macro, "bars": bars, "meta": meta}
+    meta["importances_1y"] = {
+        str(y): {"rank_mom_63": 0.6 - 0.01 * (y - 2011), "rank_vol_63": 0.3,
+                 "rank_ret_21": 0.1 + 0.01 * (y - 2011)} for y in YEARS}
+    # price-only model: the same rows with a noisier, slightly weaker probability
+    noise = np.random.default_rng(seed + 99).normal(0, 0.08, preds.height)
+    preds_price = preds.with_columns(
+        (pl.col("p_out_1y") * 0.8 + 0.05 + pl.Series(noise)).clip(0.01, 0.99).alias("p_out_1y"))
+    return {"runs": pl.concat(runs), "preds": preds, "macro": macro, "bars": bars, "meta": meta,
+            "preds_price": preds_price, "meta_price": {k: v for k, v in meta.items()
+                                                        if k != "importances_1y"}}

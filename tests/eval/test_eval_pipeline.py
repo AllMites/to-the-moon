@@ -109,3 +109,35 @@ def test_probability_metrics_are_sane(rows):
     auc = res.get("model", "ALL", "auc")
     assert auc["estimate"] > 0.55  # the fixture links p to the outcome
     assert 0 <= res.ece <= 1 and np.isfinite(res.pooled_rate)
+
+
+def test_ablation_paired_and_ci_contains_estimates(fx, rows):
+    from ttm.eval.ablation import ablate
+    base = base_rates_from_meta(fx["meta_price"])["1y"]
+    rows_p = graded_rows(fx["runs"], fx["preds_price"], vix_regimes(fx["macro"]), base)
+    a = ablate(rows_p, rows, n_resamples=200, seed=1)
+    groups = set(a.table["group"].to_list())
+    assert {"ALL", "momentum", "disposition", "buyhold"} <= groups
+    t = a.table.filter(pl.col("lo").is_not_nan())
+    assert t.height > 30
+    assert (t["lo"] <= t["estimate"] + 1e-12).all() and (t["estimate"] <= t["hi"] + 1e-12).all()
+    for g in groups:
+        for m in ("brier", "auc", "ece", "gap"):
+            p, nw, d = (a.get(g, f"{m}_{k}") for k in ("price", "news", "diff"))
+            assert d["estimate"] == pytest.approx(nw["estimate"] - p["estimate"])
+    # the fixture's news-side probability is the better one (price-only is shrunk and noised)
+    assert a.get("ALL", "brier_diff")["estimate"] < 0 < a.get("ALL", "auc_diff")["estimate"]
+    assert a.table.equals(ablate(rows_p, rows, n_resamples=200, seed=1).table)
+
+
+def test_fixture_run_fills_ablation_numbers_and_figures(tmp_path):
+    out = tmp_path / "paper" / "figures"
+    assert main(["--fixture", "--out", str(out), "--paper", str(tmp_path / "none.md"),
+                 "--resamples", "100"]) == 0
+    data = json.loads((out.parent / "numbers.json").read_text(encoding="utf-8"))
+    for k in ("price_only_metric_value", "news_delta", "news_interpretation", "top_features"):
+        assert data[k]["value"] is not None, k
+    assert "95% CI" in data["news_delta"]["value"]
+    assert (out / "tab08_news_ablation.csv").stat().st_size > 0
+    for f in ("fig07_feature_importance", "fig08_news_ablation"):
+        assert "Not produced" not in (out / f"{f}.svg").read_text(encoding="utf-8")

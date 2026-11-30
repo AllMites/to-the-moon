@@ -6,6 +6,7 @@ from pathlib import Path
 
 import polars as pl
 
+from ttm.eval.ablation import Ablation
 from ttm.eval.analysis import Results
 
 REPO = Path(__file__).resolve().parents[3]
@@ -103,20 +104,43 @@ def _stat_view(r: Results, scope: str, groups: list[str] | None = None,
     return s.rename({"lo": "ci_lo", "hi": "ci_hi"}).select(STAT_COLS)
 
 
-def tab05_main_results(r: Results) -> pl.DataFrame:
+def _abl_view(a: Ablation, groups: list[str] | None = None,
+              metrics: list[str] | None = None) -> pl.DataFrame:
+    t = a.table
+    if groups is not None:
+        t = t.filter(pl.col("group").is_in(groups))
+    if metrics is not None:
+        t = t.filter(pl.col("metric").is_in(metrics))
+    return t.rename({"lo": "ci_lo", "hi": "ci_hi"}).with_columns(
+        pl.lit("ablation").alias("scope")).select(STAT_COLS)
+
+
+def tab05_main_results(r: Results, a: Ablation | None = None) -> pl.DataFrame:
     """Probability metrics of the walk-forward grader on out-of-time predictions, with the
-    naive base-rate baseline. Price-only baseline: not available (no price-only model run)."""
+    naive base-rate baseline and, when an ablation is given, the price-only model (scope
+    `ablation`, all archetypes, same symbol-days; `*_diff` = news minus price-only)."""
     s = _stat_view(r, "model", metrics=[
         "brier_model", "brier_naive", "brier_improvement", "auc", "accuracy_model",
-        "accuracy_naive", "base_rate_outperform"])
-    note = pl.DataFrame({"scope": ["model"], "group": ["ALL"], "metric": ["price_only_baseline"],
-                         "n": [None], "n_blocks": [None], "estimate": [None], "ci_lo": [None],
-                         "ci_hi": [None]}, schema=s.schema)
-    return pl.concat([s, note]).with_columns(
-        pl.when(pl.col("metric") == "price_only_baseline")
-        .then(pl.lit("not run: no price-only model in this pipeline"))
-        .otherwise(pl.lit("walk-forward, every graded row is out of time; blocks = year"))
-        .alias("note"))
+        "accuracy_naive", "base_rate_outperform"]).with_columns(
+        pl.lit("walk-forward, every graded row is out of time; blocks = year").alias("note"))
+    if a is None:
+        note = pl.DataFrame({"scope": ["model"], "group": ["ALL"],
+                             "metric": ["price_only_baseline"], "n": [None], "n_blocks": [None],
+                             "estimate": [None], "ci_lo": [None], "ci_hi": [None],
+                             "note": ["not run: no price-only model in this run"]},
+                            schema=s.schema)
+        return pl.concat([s, note])
+    ab = _abl_view(a, ["ALL"]).with_columns(pl.lit(
+        "paired with the price-only model on the same symbol-days; blocks = year").alias("note"))
+    return pl.concat([s, ab])
+
+
+def tab08_news_ablation(a: Ablation) -> pl.DataFrame:
+    """Price-only versus +news, all archetypes and each archetype, paired block bootstrap."""
+    return a.table.rename({"lo": "ci_lo", "hi": "ci_hi"}).with_columns(pl.lit(
+        f"paired block bootstrap, blocks = decision year, {a.settings['n_resamples']} "
+        f"resamples, seed {a.settings['seed']}; diff = news minus price-only; the news archetype "
+        "is small, see n").alias("method"))
 
 
 def tab06_robustness(r: Results) -> pl.DataFrame:

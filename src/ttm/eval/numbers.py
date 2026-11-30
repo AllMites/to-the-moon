@@ -13,6 +13,7 @@ from pathlib import Path
 
 import polars as pl
 
+from ttm.eval.ablation import Ablation
 from ttm.eval.analysis import Results
 
 PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
@@ -59,8 +60,82 @@ def _list(xs) -> str:
     return ", ".join(str(x) for x in xs)
 
 
+def _excl(d: dict) -> str:
+    if math.isnan(d["lo"]):
+        return "no interval (one block)"
+    return ("the interval includes zero" if d["lo"] <= 0.0 <= d["hi"]
+            else "the interval excludes zero")
+
+
+def news_numbers(n: dict, abl: Ablation | None, news: pl.DataFrame | None) -> None:
+    """Fill the news and price-only placeholders. Factual only: estimate, interval, N."""
+    if news is not None and news.height:
+        pa = news["published_at"]
+        n["n_articles"] = _v(news.height, "rows of data/news.parquet: one row per GDELT 2 GKG "
+                             "record located in the Philippines (V2Locations #RP#)")
+        n["news_start"] = _v(str(pa.min().date()), "earliest published_at in news.parquet")
+        n["news_end"] = _v(str(pa.max().date()), "latest published_at in news.parquet")
+        top = news["source"].value_counts(sort=True).head(5)
+        tops = ", ".join(f"{s} ({c:,})" for s, c in top.iter_rows())
+        n["news_sources"] = _v(
+            "GDELT 2 Global Knowledge Graph, Philippines-located records from "
+            f"{news['source'].n_unique():,} distinct outlet domains (largest: {tops}); a thin "
+            "daily sample, not all Philippines news: for each calendar day the 00:00, 12:00 and "
+            "18:00 UTC 15-minute slots, all before the PSE open, about 3.1 percent of slots, "
+            "with missing slots left as gaps (sampling rule in docs/news-coverage.md)",
+            "data/news.parquet; docs/news-coverage.md")
+    else:
+        why = "no data/news.parquet in this store"
+        for k in ("n_articles", "news_start", "news_end", "news_sources"):
+            n[k] = _null(why)
+    if abl is None or abl.get("ALL", "brier_diff") is None:
+        why = "no price-only predictions were given (--ablation-grades); no news ablation"
+        for k in ("price_only_metric_value", "news_delta", "news_interpretation"):
+            n[k] = _null(why)
+        return
+    st = abl.settings
+    meth = (f"paired block bootstrap, blocks = decision year, {st['n_resamples']} resamples, "
+            f"seed {st['seed']}; news minus price-only, so below 0 favours news")
+    bp, bd = abl.get("ALL", "brier_price"), abl.get("ALL", "brier_diff")
+    n["price_only_metric_value"] = _v(
+        f"{bp['estimate']:.4f}", f"Brier of the model without news features on the same "
+        f"symbol-days as the news model (N={bp['n']:,}); {_ci(bp)}")
+    n["news_delta"] = _v(_ci(bd), f"change in Brier from adding news features, all archetypes; "
+                         f"{meth}")
+    au, ec = abl.get("ALL", "auc_diff"), abl.get("ALL", "ece_diff")
+    gd = abl.get("ALL", "gap_diff")
+    s = (f"Adding news features changed the Brier score by {bd['estimate']:+.4f} "
+         f"(95% CI {bd['lo']:+.4f} to {bd['hi']:+.4f}; {_excl(bd)}), AUC by "
+         f"{au['estimate']:+.4f} (95% CI {au['lo']:+.4f} to {au['hi']:+.4f}; {_excl(au)}) and "
+         f"ECE by {ec['estimate']:+.4f} (95% CI {ec['lo']:+.4f} to {ec['hi']:+.4f}; "
+         f"{_excl(ec)}) on {bd['n']:,} symbol-days in {bd['n_blocks']} decision years")
+    nd, na = abl.get("news", "brier_diff"), abl.get("news", "gap_diff")
+    if nd and na:
+        s += (f"; on the news archetype alone ({na['n']:,} paired decisions, "
+              f"{na['n_blocks']} decision years) the mean return gap changed by "
+              f"{na['estimate']:+.5f} (95% CI {na['lo']:+.5f} to {na['hi']:+.5f}; "
+              f"{_excl(na)})")
+    n["news_interpretation"] = _v(
+        s + f". The mean return gap over all archetypes changed by {gd['estimate']:+.5f} "
+        f"(95% CI {gd['lo']:+.5f} to {gd['hi']:+.5f}; {_excl(gd)}). An interval that includes "
+        "zero neither excludes a zero effect nor shows one.", meth)
+
+
+def top_features(n: dict, fi: pl.DataFrame | None) -> None:
+    if fi is None or fi.height == 0:
+        n["top_features"] = _null("no per-fold gain importances in the predictions metadata")
+        return
+    t = fi.head(5)
+    n["top_features"] = _v(
+        ", ".join(f"{f} ({g:.1%})" for f, g in zip(t["feature"], t["mean_gain"], strict=True)),
+        f"mean share of LightGBM gain over {int(fi['n_folds'][0])} walk-forward folds, "
+        "rank_ and raw columns of a feature summed; gain only, no SHAP (fig07)")
+
+
 def build_numbers(res: Results, runs: pl.DataFrame, bars: pl.DataFrame | None,
-                  macro: pl.DataFrame | None, data_dir: Path | None) -> dict:
+                  macro: pl.DataFrame | None, data_dir: Path | None,
+                  abl: Ablation | None = None, fi: pl.DataFrame | None = None,
+                  news: pl.DataFrame | None = None) -> dict:
     n: dict[str, dict] = {}
     archs = sorted(runs["archetype"].unique().to_list())
     ex = runs.filter(pl.col("executed"))
@@ -117,12 +192,7 @@ def build_numbers(res: Results, runs: pl.DataFrame, bars: pl.DataFrame | None,
         "archetype parameter ranges are design choices bracketing the literature, not "
         "estimates from it (docs/archetypes.md)")
     # news
-    news_file = (data_dir / "news.parquet") if data_dir else None
-    why = ("no data/news.parquet in this store" if not (news_file and news_file.exists())
-           else "news.parquet present but not read by the eval lane")
-    for k in ("n_articles", "news_start", "news_end", "news_sources", "news_delta",
-              "news_interpretation"):
-        n[k] = _null(f"{why}; news features are null in this run, so no news ablation")
+    news_numbers(n, abl, news)
     n["news_coverage_gap_year"] = _v(2015, "news coverage starts 2015-02-19 (decision 17)")
     n["news_coverage_note"] = _v("null, not zero (news features are missing, not neutral)",
                                  "decision 17")
@@ -160,13 +230,12 @@ def build_numbers(res: Results, runs: pl.DataFrame, bars: pl.DataFrame | None,
         for k in ("main_metric_name", "main_metric_value", "main_metric_ci",
                   "baseline_metric_value"):
             n[k] = _null("no predictions with p_out_1y among graded rows")
-    n["price_only_metric_value"] = _null("no price-only model was trained in this pipeline")
     n["calibration_error"] = (
         _v(f"{res.ece:.4f} (expected calibration error, 10 equal-width bins, N="
            f"{res.n_outcomes:,}; base rate {res.pooled_rate:.3f})", "mean |p - rate| weighted "
            "by bin size, pooled folds")
         if res.ece is not None else _null("no predictions"))
-    n["top_features"] = _null("no fitted booster or SHAP values were saved by the model lane")
+    top_features(n, fi)
     per = [(g, res.get("archetype", g, "mean_archetype_ret"))
            for g in archs if res.get("archetype", g, "mean_archetype_ret")]
     if per:
