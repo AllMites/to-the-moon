@@ -40,6 +40,14 @@ With only active names, any PSE universe drawn from EDGE is survivors-only and o
 - Report a sensitivity band, not a point fix: rerun labels assuming each missing name's return from its last universe day to delisting was -100% (failure), 0% (flat) and the median tender premium for buyouts. The spread across scenarios is the bias bound. `tests/data/test_data_store.py::test_survivorship_bias_visible` shows the direction on fixture data.
 - Delisting reason matters: PSE delistings include voluntary tender offers (often at a premium) as well as failures, so the bias sign per name is not fixed.
 
+## Corporate-action breaks and bad prices (decision 21)
+
+Applied in the store on read (`load_bars`, `universe`, `segments`), so every consumer sees it. Report: `uv run python -m ttm.data.quality` writes `docs/data-quality.md`.
+- Bars with any OHLC <= 0 (or null) are dropped and logged, never filled.
+- A close-to-close move with |close / prev - 1| > `BREAK_THRESHOLD` (0.6, PSE limit +-50% plus margin; `threshold=` on each call) cuts the series. The earlier segment keeps the symbol and is delisted on the break day (`segments()` reason `corporate_action_break`; bars stop before it, as for any delisting, so it exits at its last close). The later segment is `SYM#2`, `SYM#3`, ..., listed from the break day. Prices are never adjusted.
+- Exception: a jump the next known bar reverses to within the threshold is a bad print (spike), kept and reported, not cut.
+- Point-in-time: segments are computed from bars with as_of <= the query as_of over the whole history, never later ones. A jump is only cut once the next bar is known and does not reverse it; until then it is pending and stays in the current segment (so a query as_of the jump day still sees one unadjusted jump return for that day).
+
 ## Point-in-time rules (as_of)
 
 | Series | as_of |
