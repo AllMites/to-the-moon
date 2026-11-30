@@ -10,7 +10,15 @@ from ttm.contracts import Bar
 from ttm.data import fixtures
 from ttm.engine import FeeModel
 from ttm.features import NewsToneSignal
-from ttm.runs import RunSpec, build_specs, default_specs, executed_share, load_all, quarter_starts, run_grid
+from ttm.runs import (
+    RunSpec,
+    build_specs,
+    default_specs,
+    executed_share,
+    load_all,
+    quarter_starts,
+    run_grid,
+)
 from ttm.runs.__main__ import main
 
 COLUMNS = ["run_id", "archetype", "params_id", "start", "symbol", "day", "action", "weight",

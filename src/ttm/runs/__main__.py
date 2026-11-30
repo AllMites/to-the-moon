@@ -18,7 +18,14 @@ from ttm.data import fixtures, store
 from ttm.engine import load_fees
 from ttm.labels import LabelConfig
 from ttm.news import load_news
-from ttm.runs.runner import DEFAULT_ARCHETYPES, DEFAULT_CASH, default_specs, load_all, run_grid, run_warnings
+from ttm.runs.runner import (
+    DEFAULT_ARCHETYPES,
+    DEFAULT_CASH,
+    default_specs,
+    load_all,
+    run_grid,
+    run_warnings,
+)
 
 
 def main(argv: list[str] | None = None) -> int:
