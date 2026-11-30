@@ -15,6 +15,7 @@ import polars as pl
 from ttm.eval.ablation import Ablation
 from ttm.eval.analysis import Results
 from ttm.eval.rows import ALL
+from ttm.model.calibrate import RANK_PREFIX
 
 plt.rcParams.update({"font.size": 9, "axes.spines.top": False, "axes.spines.right": False,
                      "svg.fonttype": "none"})
@@ -169,15 +170,15 @@ def fig09_calibration(res: Results, out: Path) -> list[Path]:
 
 def feature_importance(meta: dict) -> pl.DataFrame:
     """(feature, mean_gain, min_gain, max_gain, n_folds) from meta['importances_1y'] (per test
-    year, normalised gain). A feature's rank_ copy and its raw column are summed; a feature
-    absent from a fold counts 0 there."""
+    year, normalised gain). A feature's cross-sectional rank copy (RANK_PREFIX, as written by
+    ttm.model) and its raw column are summed; a feature absent from a fold counts 0 there."""
     imp = (meta or {}).get("importances_1y") or {}
     if not imp:
         return pl.DataFrame(schema={"feature": pl.Utf8, "mean_gain": pl.Float64,
                                     "min_gain": pl.Float64, "max_gain": pl.Float64,
                                     "n_folds": pl.Int64})
-    names = sorted({k.removeprefix("rank_") for d in imp.values() for k in d})
-    per = {n: [sum(v for k, v in d.items() if k.removeprefix("rank_") == n)
+    names = sorted({k.removeprefix(RANK_PREFIX) for d in imp.values() for k in d})
+    per = {n: [sum(v for k, v in d.items() if k.removeprefix(RANK_PREFIX) == n)
                for d in imp.values()] for n in names}
     rows = [(n, float(np.mean(v)), float(min(v)), float(max(v)), len(v)) for n, v in per.items()]
     return (pl.DataFrame(rows, schema=["feature", "mean_gain", "min_gain", "max_gain",

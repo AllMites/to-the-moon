@@ -289,7 +289,7 @@ def walk_forward(data: Dataset, *, seed: int = 0, sizing: str = "edge",
             "rows; earlier rows purged so their labels end before it; early stopping, "
             "hyperparameter choice (hp_* per fold) and calibrator use it only",
             "importances_1y": importances, "importances_note": "per test year, LightGBM gain of "
-            "the final 1y model, normalised to sum 1; keys are model columns (rank_ prefix = "
+            "the final 1y model, normalised to sum 1; keys are model columns (xr_ prefix = "
             "cross-sectional rank of the feature)",
             "calibration_report": _calibration_report(data, sized[sizing]) if blocks else None,
             "note_10y": "10y trains only on rows with a 10y label ending before the test "

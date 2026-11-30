@@ -81,7 +81,8 @@ def news_numbers(n: dict, abl: Ablation | None, news: pl.DataFrame | None) -> No
             "GDELT 2 Global Knowledge Graph, Philippines-located records from "
             f"{news['source'].n_unique():,} distinct outlet domains (largest: {tops}); a thin "
             "daily sample, not all Philippines news: for each calendar day the 00:00, 12:00 and "
-            "18:00 UTC 15-minute slots, all before the PSE open, about 3.1 percent of slots, "
+            "18:00 UTC 15-minute slots, each before the next PSE open (01:30 UTC), about 3.1 "
+            "percent of slots, "
             "with missing slots left as gaps (sampling rule in docs/news-coverage.md)",
             "data/news.parquet; docs/news-coverage.md")
     else:
@@ -129,7 +130,8 @@ def top_features(n: dict, fi: pl.DataFrame | None) -> None:
     n["top_features"] = _v(
         ", ".join(f"{f} ({g:.1%})" for f, g in zip(t["feature"], t["mean_gain"], strict=True)),
         f"mean share of LightGBM gain over {int(fi['n_folds'][0])} walk-forward folds, "
-        "rank_ and raw columns of a feature summed; gain only, no SHAP (fig07)")
+        "a feature's raw column and its cross-sectional rank copy (xr_) summed; gain only, "
+        "no SHAP (fig07)")
 
 
 def build_numbers(res: Results, runs: pl.DataFrame, bars: pl.DataFrame | None,

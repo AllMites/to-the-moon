@@ -71,8 +71,8 @@ def make_fixture(seed: int = 0) -> dict:
     meta = {"folds": [{"test_year": y, "fitted": True, "base_rate_1y": base[y],
                        "base_rate_10y": None} for y in YEARS], "source": "fixture"}
     meta["importances_1y"] = {
-        str(y): {"rank_mom_63": 0.6 - 0.01 * (y - 2011), "rank_vol_63": 0.3,
-                 "rank_ret_21": 0.1 + 0.01 * (y - 2011)} for y in YEARS}
+        str(y): {"xr_mom_63": 0.4 - 0.01 * (y - 2011), "mom_63": 0.2, "xr_vol_63": 0.3,
+                 "xr_ret_21": 0.1 + 0.01 * (y - 2011)} for y in YEARS}  # ttm.model key names
     # price-only model: the same rows with a noisier, slightly weaker probability
     noise = np.random.default_rng(seed + 99).normal(0, 0.08, preds.height)
     preds_price = preds.with_columns(

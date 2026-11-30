@@ -141,3 +141,15 @@ def test_fixture_run_fills_ablation_numbers_and_figures(tmp_path):
     assert (out / "tab08_news_ablation.csv").stat().st_size > 0
     for f in ("fig07_feature_importance", "fig08_news_ablation"):
         assert "Not produced" not in (out / f"{f}.svg").read_text(encoding="utf-8")
+
+
+def test_importance_sums_a_features_rank_copy_and_raw_column():
+    """Key names come from ttm.model itself, so a prefix change there cannot go unnoticed."""
+    from ttm.model.calibrate import rank_cols
+    xr = rank_cols(["dd_252"])[0]
+    meta = {"importances_1y": {"2020": {xr: 0.3, "dd_252": 0.2, "cpi_yoy": 0.5},
+                               "2021": {xr: 0.6, "cpi_yoy": 0.4}}}
+    fi = figures.feature_importance(meta)
+    assert sorted(fi["feature"].to_list()) == ["cpi_yoy", "dd_252"]
+    row = fi.filter(pl.col("feature") == "dd_252").row(0, named=True)
+    assert row["mean_gain"] == pytest.approx(0.55) and row["min_gain"] == pytest.approx(0.5)
