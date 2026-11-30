@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-
 from datetime import date, datetime, timedelta
 
 import polars as pl
