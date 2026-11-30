@@ -27,7 +27,7 @@ Review (medium): one Opus medium reviewer per wave, all lanes in that wave, fixe
 Human lane: [HUMAN.md](HUMAN.md). Nothing in the build waits on it; fee numbers and data licences land as config changes when answers arrive.
 
 ## Status
-- [ ] W0  - [ ] D  - [ ] E  - [ ] N  - [ ] A  - [ ] P
+- [x] W0  - [ ] D  - [ ] E  - [ ] N  - [ ] A  - [x] P (merged, skeleton only)
 - [ ] L  - [ ] F
 - [ ] M  - [ ] G
 - [ ] R
