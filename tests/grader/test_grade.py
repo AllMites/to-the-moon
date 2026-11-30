@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import date
 
 import polars as pl
@@ -204,3 +205,36 @@ def test_cli_horizons_10y_warns(tmp_path, capsys):
     assert main([*args, "--horizons", "1y,10y"]) == 0
     assert "no honest out-of-sample" in capsys.readouterr().err
     assert "10y" in set(pl.read_parquet(tmp_path / "g" / "agreement.parquet")["horizon"])
+
+
+def test_luck_skill_scores_against_the_fold_base_rate():
+    # base 0.8 in fold 2020: buy A p .7 is below it (luck); sell B p .6 is below it (skill)
+    ls = grade(_runs(), _preds(), base_rates={"1y": {2020: 0.8, 2021: 0.5}})["luck_skill"]
+    mom = _row(ls, archetype="mom", horizon="1y")
+    assert (mom["n_good"], mom["n_good_model_agreed"], mom["n_good_model_below"]) == (2, 1, 1)
+    # the old fixed 0.5 rule would call buy A skill and sell B luck: same counts, other rows
+    ls = grade(_runs(), _preds(), base_rates={"1y": {2020: 0.2}})["luck_skill"]
+    assert _row(ls, archetype="mom", horizon="1y")["n_good_model_agreed"] == 1  # A only
+    ls = grade(_runs(), _preds(), base_rates={"1y": {2020: 0.65}})["luck_skill"]
+    assert _row(ls, archetype="mom", horizon="1y")["n_good_model_agreed"] == 2  # A and B
+
+
+def test_luck_skill_falls_back_to_half_with_a_warning(capsys):
+    grade(_runs(), _preds())
+    assert "base rate" in capsys.readouterr().err
+    grade(_runs(), _preds(), base_rates={"1y": {2020: 0.5, 2021: 0.5}})
+    assert "base rate" not in capsys.readouterr().err
+
+
+def test_cli_reads_base_rates_from_meta_json_beside_preds(tmp_path, capsys):
+    _runs().write_parquet(tmp_path / "runs.parquet")
+    _preds().write_parquet(tmp_path / "preds.parquet")
+    meta = {"folds": [{"test_year": 2020, "fitted": True, "base_rate_1y": 0.65,
+                       "base_rate_10y": None}]}
+    (tmp_path / "preds.meta.json").write_text(json.dumps(meta))
+    args = ["--runs", str(tmp_path / "runs.parquet"), "--preds", str(tmp_path / "preds.parquet"),
+            "--out", str(tmp_path / "g")]
+    assert main(args) == 0
+    ls = pl.read_parquet(tmp_path / "g" / "luck_skill.parquet")
+    assert _row(ls, archetype="mom", horizon="1y")["n_good_model_agreed"] == 2
+    assert "base rate" in capsys.readouterr().err  # fold 2021 has no rate: 0.5 fallback

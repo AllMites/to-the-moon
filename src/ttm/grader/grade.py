@@ -58,8 +58,11 @@ Metrics (every table has a horizon column; archetype "ALL" pools every archetype
     tercile cut points are the 1/3 and 2/3 quantiles of the regimes VIX series; "na" when
     no VIX is known). vix_tercile rows only when `regimes` is given.
 (d) luck_skill: good outcome = buy with label > 0, or sell with label < 0. Model score of a
-    decision = p_out_h for a buy, 1 - p_out_h for a sell. Among good outcomes:
-    share_model_agreed (score >= 0.5, "skill") and share_model_below (score < 0.5, "luck").
+    decision = its edge over the fold's training base rate b (decision 22): p_out_h - b for a
+    buy, b - p_out_h for a sell. `base_rates` = {horizon: {fold_year: b}} (the model's
+    <preds>.meta.json folds carry base_rate_1y / base_rate_10y); a missing b falls back to 0.5
+    with a printed warning. Among good outcomes: share_model_agreed (score >= 0, "skill") and
+    share_model_below (score < 0, "luck").
 (e) calibration: does p mean anything? Graded rows with a non-null p_out_h, deduplicated to
     one row per (symbol, day) (several decisions share one prediction; their labels differ
     only by each trade's fees, so outperformed = mean label over them > 0). p is binned into
@@ -70,6 +73,8 @@ Metrics (every table has a horizon column; archetype "ALL" pools every archetype
 Deterministic: pure polars, every output sorted.
 """
 from __future__ import annotations
+
+import sys
 
 import polars as pl
 
@@ -208,9 +213,32 @@ def _calibration(g: pl.DataFrame) -> pl.DataFrame:
      .select(*keys, "bin_lo", "bin_hi", "n", "mean_p", "outperform_rate"))
 
 
+def base_rates_from_meta(meta: dict) -> dict[str, dict[int, float | None]]:
+    """{horizon: {fold_year: training base rate}} from a model meta dict (fitted folds)."""
+    return {h: {int(f["test_year"]): f.get(f"base_rate_{h}")
+                for f in meta.get("folds", []) if f.get("fitted")} for h in HORIZONS}
+
+
+def _with_base(g: pl.DataFrame, base_rates) -> pl.DataFrame:
+    """Add `base`: the fold's training base rate, else 0.5 (printed warning when any missing)."""
+    rows = [(h, int(y), float(b)) for h, per in (base_rates or {}).items()
+            for y, b in per.items() if b is not None]
+    tab = pl.DataFrame(rows, schema={"horizon": pl.Utf8, "fold_year": g.schema["fold_year"],
+                                     "base": pl.Float64}, orient="row")
+    g = g.join(tab, on=["horizon", "fold_year"], how="left")
+    own = g.filter(pl.col("archetype") != ALL)  # ALL repeats every row
+    miss = own["base"].is_null().sum()
+    if miss:
+        print(f"warning: luck/skill: no training base rate for {miss} of {own.height} graded "
+              f"rows (none given or fold missing); scoring them against 0.5", file=sys.stderr)
+    return g.with_columns(pl.col("base").fill_null(0.5))
+
+
 def grade(runs: pl.DataFrame, preds: pl.DataFrame, regimes: pl.DataFrame | None = None,
           max_join_loss: float = MAX_JOIN_LOSS,
-          horizons=DEFAULT_HORIZONS) -> dict[str, pl.DataFrame]:
+          horizons=DEFAULT_HORIZONS,
+          base_rates: dict[str, dict[int, float | None]] | None = None
+          ) -> dict[str, pl.DataFrame]:
     """Grade runs against preds. Returns tables: agreement, return_gap, by_regime,
     luck_skill, calibration, exclusions. Only 1y by default (decision 20). See the module
     docstring for definitions and limits."""
@@ -249,17 +277,18 @@ def grade(runs: pl.DataFrame, preds: pl.DataFrame, regimes: pl.DataFrame | None 
     by_regime = _agg(pl.concat(regs, how="diagonal"),
                      ["archetype", "horizon", "regime_kind", "regime"])
 
-    ls = ga.filter(pl.col("p_out").is_not_null()).with_columns(
+    ls = _with_base(ga.filter(pl.col("p_out").is_not_null()), base_rates).with_columns(
         pl.when(pl.col("action") == "sell").then(pl.col("label") < 0)
         .otherwise(pl.col("label") > 0).alias("good"),
-        pl.when(pl.col("action") == "sell").then(1 - pl.col("p_out"))
-        .otherwise(pl.col("p_out")).alias("score"),
+        # edge over the fold's base rate: a buy is backed when p >= base, a sell when p <= base
+        pl.when(pl.col("action") == "sell").then(pl.col("base") - pl.col("p_out"))
+        .otherwise(pl.col("p_out") - pl.col("base")).alias("score"),
     )
     luck_skill = (ls.group_by("archetype", "horizon").agg(
         pl.len().alias("n"),
         pl.col("good").sum().alias("n_good"),
-        (pl.col("good") & (pl.col("score") >= 0.5)).sum().alias("n_good_model_agreed"),
-        (pl.col("good") & (pl.col("score") < 0.5)).sum().alias("n_good_model_below"),
+        (pl.col("good") & (pl.col("score") >= 0)).sum().alias("n_good_model_agreed"),
+        (pl.col("good") & (pl.col("score") < 0)).sum().alias("n_good_model_below"),
     ).with_columns(
         pl.when(pl.col("n_good") > 0).then(pl.col("n_good_model_agreed") / pl.col("n_good"))
         .alias("share_model_agreed"),
