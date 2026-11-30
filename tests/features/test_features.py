@@ -168,6 +168,18 @@ def test_feature_table_sees_bar_corrections_only_after_their_as_of(root, tmp_pat
                                                                            root=root))
 
 
+def test_cpi_yoy_matches_by_calendar_month_with_month_end_periods(tmp_path):
+    ends = [date(2020, 1, 31), date(2020, 2, 29), date(2021, 1, 31), date(2021, 2, 28)]
+    store.save_macro(pl.DataFrame({"series": "PH_CPI", "period": ends,
+                                   "value": [100.0, 101.0, 105.0, 107.0],
+                                   "as_of": [d + timedelta(days=10) for d in ends],
+                                   "source": "t"},
+                                  schema=store.MACRO_SCHEMA), tmp_path)
+    f = build_features("X", date(2021, 3, 15), root=tmp_path)
+    # Feb 2021 (107) vs Feb 2020 (101): the dates differ (28 vs 29), the month matches.
+    assert f["cpi_yoy"] == pytest.approx(107.0 / 101.0 - 1)
+
+
 def test_jev_off_by_default(monkeypatch):
     monkeypatch.delenv("TTM_JEV_API_KEY", raising=False)
     with pytest.raises(NotImplementedError):

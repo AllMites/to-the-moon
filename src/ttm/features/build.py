@@ -97,8 +97,10 @@ def _macro(m: dict, day: date) -> dict[str, float | None]:
     cpi = m.get("PH_CPI", [])
     if cpi:
         last = cpi[-1]
-        prev = last.period.replace(year=last.period.year - 1, day=min(last.period.day, 28))
-        old = next((p.value for p in cpi if p.period == prev), None)
+        # Match by calendar month: a period may be dated the 1st, the 15th or month end.
+        ym = (last.period.year - 1, last.period.month)
+        old = next((p.value for p in reversed(cpi) if (p.period.year, p.period.month) == ym),
+                   None)
         if old:
             out["cpi_yoy"] = _fin(last.value / old - 1)
     out["php_usd_chg_63"] = _pct(m.get("PHP_USD", []), day)
