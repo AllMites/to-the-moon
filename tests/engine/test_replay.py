@@ -204,6 +204,25 @@ def test_no_trade_band_skips_small_orders_but_not_full_exit():
     assert load_fees().min_order_value == 5000.0
 
 
+def test_no_trade_band_exempts_full_exit_of_small_position():
+    fees = FeeModel(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, min_order_value=5000.0)
+
+    class P:
+        name = "p"
+        t = 0
+
+        def decide(self, today, history, cash, holdings):
+            self.t += 1
+            return {1: [Decision("A", today, "buy", 0.9)],
+                    3: [Decision("A", today, "sell", 0.0)]}.get(self.t, [])
+
+    # 9000 bought at 10, price falls to 1: the full exit is worth 900, below the band
+    bars = {"A": series("A", [10.0, 10.0, 1.0, 1.0, 1.0, 1.0])}
+    res = run(P(), bars, D0, D0 + timedelta(days=5), 10_000.0, fees)
+    assert [t.side for t in res.trades] == ["buy", "sell"]
+    assert res.trades[1].qty * res.trades[1].price < 5000.0 and not res.skipped
+
+
 # (4) delisted names are force-liquidated at their last bar's close
 def test_forced_liquidation_on_delisting():
     fees = load_fees()
