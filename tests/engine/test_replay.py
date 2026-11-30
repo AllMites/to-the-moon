@@ -66,6 +66,29 @@ def test_spy_policy_never_sees_future():
     assert len(seen_days) == n
 
 
+def test_delisting_date_hidden_until_it_happens():
+    # load_bars(as_of=end) stamps delisted_on on every bar of a name delisted by `end`;
+    # the policy must not learn a future delisting from those stamps.
+    gone = D0 + timedelta(days=4)
+    bars = {"DEAD": series("DEAD", [50.0] * 4, delisted_on=gone),
+            "LIVE": series("LIVE", [10.0] * 8)}
+    seen = []
+
+    class Spy:
+        name = "spy"
+
+        def decide(self, today, history, cash, holdings):
+            for hist in history.values():
+                for b in hist:
+                    assert b.delisted_on is None or b.delisted_on <= today, (
+                        f"{b.symbol} delisting {b.delisted_on} visible on {today}")
+            seen.append(today)
+            return []
+
+    run(Spy(), bars, D0, D0 + timedelta(days=7), 1000.0, ZERO)
+    assert len(seen) == 8
+
+
 def test_history_view_is_read_only_and_bounded():
     bars = {"X": series("X", [1.0, 2.0, 3.0, 4.0])}
     views = []

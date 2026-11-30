@@ -4,7 +4,8 @@ Each trading day d (union of all bar days in [start, end]):
   1. pending orders execute at the open of that symbol's bar on d (sells first, then buys);
   2. delisted names are force-liquidated at the close of their last bar;
   3. equity is marked at the close (last known close for names without a bar on d);
-  4. the policy sees only bars with as_of <= d and returns Decisions, which become
+  4. the policy sees only bars with as_of <= d (and Bar.delisted_on only once it is <= d)
+     and returns Decisions, which become
      orders for the symbol's next bar. No order ever fills on the bar it was decided on.
 
 Shares are fractional (no PSE board lots). Decision.weight is a target fraction of
@@ -13,7 +14,7 @@ portfolio value: "buy" only raises a position, "sell" only lowers it, "hold" is 
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import overload
 
@@ -118,12 +119,20 @@ def run(policy: Policy, bars_by_symbol: dict[str, list[Bar]], start: date, end: 
     close_ff = _ffill(close_m)
 
     # Point-in-time visibility: per symbol, bars ordered by as_of; counts[d, s] = visible bars.
+    # A delisting date is hidden (delisted_on=None) until the day it happens, even when
+    # the loader stamped it on every bar of the name.
     hist_bars: list[list[Bar]] = []
+    masked_bars: list[list[Bar]] = []
+    delist_day: list[date | None] = []
     counts = np.zeros((n_days, n_sym), dtype=np.int64)
     day_ord = np.array([d.toordinal() for d in days], dtype=np.int64)
     for s in symbols:
         ordered = sorted(bars_by_symbol[s], key=lambda b: (b.as_of, b.day))
         hist_bars.append(ordered)
+        stamps = [b.delisted_on for b in ordered if b.delisted_on is not None]
+        delist_day.append(min(stamps) if stamps else None)
+        masked_bars.append([replace(b, delisted_on=None) if b.delisted_on else b
+                            for b in ordered] if stamps else ordered)
         asof = np.array([b.as_of.toordinal() for b in ordered], dtype=np.int64)
         counts[:, sym_idx[s]] = np.searchsorted(asof, day_ord, side="right")
 
@@ -170,7 +179,9 @@ def run(policy: Policy, bars_by_symbol: dict[str, list[Bar]], start: date, end: 
 
         # 4. Policy decides on point-in-time history only.
         row = counts[i]
-        history = {symbols[k]: HistoryView(hist_bars[k], int(row[k]))
+        history = {symbols[k]: HistoryView(
+                       hist_bars[k] if delist_day[k] is not None and delist_day[k] <= today
+                       else masked_bars[k], int(row[k]))
                    for k in range(n_sym) if row[k] > 0}
         held = {symbols[k]: float(holdings[k]) for k in np.flatnonzero(holdings > _EPS)}
         for d in policy.decide(today, history, cash, held) or ():
