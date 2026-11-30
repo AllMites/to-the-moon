@@ -212,7 +212,7 @@ def test_equal_weight_benchmark_hand_computed():
     a = series("A", days, lambda d: {4: 10, 5: 11, 6: 11, 7: 12.1, 8: 12.1}[d.day])
     b = series("B", days[:3], lambda d: {4: 20, 5: 18, 6: 18}[d.day], date(2010, 1, 7))
     name, _cal, ret = benchmark_returns({"A": a, "B": b}, LabelConfig(benchmark="EW"))
-    assert name == "EW"
+    assert name == "equal_weight"
     # day2: mean(+10%, -10%) = 0; day3: 0; day4: A +10% only (B delisted); day5: 0
     assert np.isnan(ret[0])
     assert ret[1:] == pytest.approx([0.0, 0.0, 0.1, 0.0])
@@ -222,5 +222,5 @@ def test_auto_benchmark_falls_back_to_equal_weight():
     bars = known_market()
     del bars["PSEI"]
     lab = label_pairs([("X", DECISION)], bars, FeeModel.zero(), ONE_Y)
-    assert lab["benchmark"][0] == "EW"
+    assert lab["benchmark"][0] == "equal_weight"
     assert lab["label_1y"][0] == pytest.approx(0.0)  # X is the whole universe

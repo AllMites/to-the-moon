@@ -180,9 +180,23 @@ def test_cli_fixture(tmp_path, capsys):
     assert t.columns == COLUMNS and t.height > 0
     w = pl.read_parquet(tmp_path / "runs.warnings.parquet")  # beside the table
     assert w.columns == ["symbol", "last_day", "data_end", "kind", "detail"]
-    assert t["benchmark"].unique().to_list() == ["EW"]
+    assert t["benchmark"].unique().to_list() == ["equal_weight"]
     assert "6 runs" in capsys.readouterr().out
 
+
+
+def test_no_psei_falls_back_to_equal_weight_benchmark():
+    days = [d for d in (date(2010, 1, 4) + timedelta(days=i) for i in range(3 * 366))
+            if d.weekday() < 5]
+    start = date(2010, 3, 1)
+    x = _series("X", days, lambda d: 100.0 if d <= start else 150.0)
+    y = _series("Y", days, lambda d: 100.0 if d <= start else 110.0)
+    spec = RunSpec(0, "buyhold", BuyHoldParams(), "n_names=0;seed=0", start)
+    out = run_grid({"X": x, "Y": y}, [spec], FeeModel.zero(), workers=1)  # no PSEI series
+    assert out["benchmark"].unique().to_list() == ["equal_weight"]
+    row = out.row(0, named=True)
+    # buyhold picks one name; the benchmark is the mean of X (+50%) and Y (+10%) daily returns
+    assert row["label_1y"] is not None
 
 
 def test_skipped_orders_are_flagged_and_unlabeled():

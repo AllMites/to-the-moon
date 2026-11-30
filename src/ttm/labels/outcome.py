@@ -30,7 +30,8 @@ on action, and on weight only through the traded notional (fees): for a buy a po
 excess return given up. Downstream code decides how to score each action.
 
 Benchmark: `LabelConfig.benchmark` = "auto" (default) uses the PSEi series when its symbol
-is present in the bars, else "EW"; "EW" forces an equal-weight, daily-rebalanced index of
+is present in the bars, else equal weight, recorded as benchmark = "equal_weight" ("EW"
+is the config alias); "EW" forces an equal-weight, daily-rebalanced index of
 every non-index name with a bar that day (delisted names count until they delist); any other
 value is a symbol whose closes are the index. Free PSEi history is not available (see
 docs/data-sources.md), so real-data runs fall back to EW.
@@ -73,13 +74,16 @@ def add_years(d: date, years: int) -> date:
         return d.replace(year=d.year + years, day=28)
 
 
+EW_NAME = "equal_weight"  # the benchmark name recorded in tables; "EW" is the config alias
+
+
 def resolve_benchmark(bars_by_symbol: dict[str, list[Bar]], cfg: LabelConfig) -> str:
     if cfg.benchmark.lower() == "auto":
         for s in cfg.index_symbols:
             if bars_by_symbol.get(s):
                 return s
         return "EW"
-    if cfg.benchmark.upper() == "EW":
+    if cfg.benchmark.upper() in ("EW", EW_NAME.upper()):
         return "EW"
     if not bars_by_symbol.get(cfg.benchmark):
         raise KeyError(f"benchmark symbol {cfg.benchmark!r} has no bars")
@@ -167,7 +171,7 @@ def benchmark_returns(bars_by_symbol: dict[str, list[Bar]], cfg: LabelConfig | N
     cnt = np.sum(~np.isnan(m), axis=0)
     mean = np.where(cnt > 0, np.nansum(m, axis=0) / np.maximum(cnt, 1), 0.0)
     mean[0] = np.nan
-    return name, cal, mean
+    return EW_NAME, cal, mean
 
 
 def _label_symbol(bars: list[Bar], days: np.ndarray, notional: np.ndarray, cal: np.ndarray,
