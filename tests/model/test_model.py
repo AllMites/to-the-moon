@@ -335,13 +335,15 @@ def test_meta_records_hyperparameters_per_fold(wf):
     _, meta = wf
     fitted = [f for f in meta["folds"] if f["fitted"]]
     sel = [f["hp_1y"] for f in fitted if f["hp_1y"]["selected"]]
-    assert sel and meta["calibration"] == "isotonic"
+    assert sel and meta["calibration"] == "auto"
     for hp in (f["hp_1y"] for f in fitted):
         assert {"features", "num_leaves", "min_child_samples", "n_estimators",
                 "calibration", "n_inner_fit", "n_val"} <= set(hp)
     for hp in sel:
-        assert len(hp["candidates"]) == len(CANDIDATES) and hp["calibration"] == "isotonic"
+        assert len(hp["candidates"]) == len(CANDIDATES)
         assert hp["val_logloss"] == min(c["val_logloss"] for c in hp["candidates"])
+        s = hp["calibration_val_brier"]
+        assert hp["calibration"] == (min(s, key=s.get) if s else "none")
     rep = meta["calibration_report"]
     assert rep["rows"] > 0 and {"raw", "calibrated"} <= set(rep)
 
@@ -372,6 +374,20 @@ def test_calibrator_fixes_overconfidence(method):
         return np.mean((q - true[10000:]) ** 2)
     assert err(p) < err(raw[10000:]) and p.min() >= 0.01 and p.max() <= 0.99
     assert fit_calibrator(raw, y, "none") is None
+
+
+def test_auto_calibration_chosen_inside_slice():
+    """auto scores none/platt/isotonic on the later half of the slice only."""
+    from ttm.model.calibrate import select_calibrator
+    rng = np.random.default_rng(1)
+    day = np.repeat(np.arange(200), 50)
+    true = rng.uniform(0.1, 0.4, day.size)
+    y = (rng.random(day.size) < true).astype(int)
+    over = np.clip(0.25 + 2.5 * (true - 0.25), 0, 1)
+    cal, used, s = select_calibrator(over, y, day)
+    assert used != "none" and cal is not None and s[used] == min(s.values())
+    _, used2, s2 = select_calibrator(true, y, day)  # already calibrated
+    assert s2["none"] <= s2["platt"] + 1e-3 and s2[used2] == min(s2.values())
 
 
 # --- CLI -----------------------------------------------------------------------------------

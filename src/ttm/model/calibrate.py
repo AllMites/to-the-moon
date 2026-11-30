@@ -12,8 +12,10 @@ across the symbols listed that day, scaled to (0, 1). A day's rank uses only tha
 features, so it adds no lookahead. Macro and news features are market-wide (one value per
 day), so they have no cross-section and are not ranked.
 
-CALIBRATION: isotonic (default) or Platt, fitted on the inner model's out-of-sample
-predictions on the inner validation slice, applied to the test fold's raw predictions.
+CALIBRATION: none, Platt or isotonic, fitted on the inner model's out-of-sample predictions on
+the inner validation slice, applied to the test fold's raw predictions. `auto` (default)
+picks the method per fold inside the slice (select_calibrator): on real data a fixed
+isotonic map made pooled Brier worse (see docs/model-calibration.md).
 Calibrated p is clipped to [P_CLIP, 1 - P_CLIP] so a sparse extreme bin cannot claim
 certainty.
 
@@ -34,7 +36,7 @@ from ttm.features.build import MARKET
 from ttm.model.split import EMBARGO_DAYS, purge, validate_split
 
 VAL_DAYS = 365
-CALIBRATIONS = ("isotonic", "platt", "none")
+CALIBRATIONS = ("auto", "isotonic", "platt", "none")
 CALIBRATION_BINS = 10
 P_CLIP = 0.01
 RANK_PREFIX = "xr_"
@@ -76,7 +78,7 @@ def inner_split(train: pl.DataFrame, horizon: str, val_days: int = VAL_DAYS,
 def fit_calibrator(p: np.ndarray, y: np.ndarray, method: str
                    ) -> Callable[[np.ndarray], np.ndarray] | None:
     """Map raw p -> calibrated p, learned from (p, y) on the inner validation slice only."""
-    if method not in CALIBRATIONS:
+    if method not in CALIBRATIONS or method == "auto":
         raise ValueError(f"unknown calibration {method!r}, expected one of {CALIBRATIONS}")
     if method == "none" or len(np.unique(y)) < 2:
         return None
@@ -90,6 +92,28 @@ def fit_calibrator(p: np.ndarray, y: np.ndarray, method: str
         z = np.log(np.clip(q, 1e-6, 1 - 1e-6) / np.clip(1 - q, 1e-6, 1))
         return np.clip(lr.predict_proba(z.reshape(-1, 1))[:, 1], P_CLIP, 1 - P_CLIP)
     return platt
+
+
+def select_calibrator(p: np.ndarray, y: np.ndarray, day: np.ndarray, method: str = "auto"
+                      ) -> tuple[Callable[[np.ndarray], np.ndarray] | None, str, dict]:
+    """`auto`: choose among none / platt / isotonic inside the inner validation slice only.
+    Each is fitted on the slice's earlier half (by day) and scored by Brier on the later half;
+    the lowest wins (ties: simpler first), then is refitted on the whole slice. Any other
+    `method` is used as given. Returns (calibrator or None, method used, half-slice scores)."""
+    if method != "auto":
+        cal = fit_calibrator(p, y, method)
+        return cal, method if cal is not None else "none", {}
+    cut = np.sort(day)[len(day) // 2]
+    a, b = day < cut, day >= cut
+    scores = {}
+    if a.sum() and b.sum() and len(np.unique(y[a])) == 2:
+        for m in ("none", "platt", "isotonic"):
+            cal = fit_calibrator(p[a], y[a], m)
+            q = p[b] if cal is None else cal(p[b])
+            scores[m] = brier(q, y[b])
+    best = min(scores, key=scores.get) if scores else "none"
+    cal = fit_calibrator(p, y, best)
+    return cal, best if cal is not None else "none", scores
 
 
 def calibration_table(p: pl.Series | np.ndarray, y: pl.Series | np.ndarray) -> list[dict]:

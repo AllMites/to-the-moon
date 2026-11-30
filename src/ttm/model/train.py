@@ -21,7 +21,7 @@ REGULARISATION AND CALIBRATION: per fold and horizon, the last VAL_DAYS of the t
 form an inner validation slice (purged from the rest, see ttm.model.calibrate). CANDIDATES
 (feature set rank-only or raw+rank, num_leaves, min_child_samples) are fitted on the rest
 with early stopping on the slice; the lowest slice log loss wins and is refitted on all
-training rows with its tree count. A calibrator (isotonic default, Platt, or none) fitted on
+training rows with its tree count. A calibrator (auto default: none, Platt or isotonic chosen inside the slice) fitted on
 the inner model's slice predictions maps the test fold's raw p to p_out_h. Chosen values per
 fold are in the metadata as hp_1y / hp_10y. Folds too small for an inner split (the earliest,
 and 10y in practice) fall back to FALLBACK, uncalibrated, with selected=False.
@@ -47,9 +47,9 @@ from ttm.model.calibrate import (
     add_rank_features,
     brier,
     calibration_table,
-    fit_calibrator,
     inner_split,
     rank_cols,
+    select_calibrator,
 )
 from ttm.model.dataset import Dataset, build_dataset, check_features
 from ttm.model.sizing import RANK_Q, edge_action, target_weight
@@ -122,7 +122,7 @@ def _fit_proba(train: pl.DataFrame, test: pl.DataFrame, horizon: str, feats: lis
             "val_start": str(val["day"].min()) if val.height else None}
     yf = fit[f"y_{horizon}"].cast(pl.Int8).to_numpy()
     yv = val[f"y_{horizon}"].cast(pl.Int8).to_numpy()
-    cal = None
+    cal, used = None, "none"
     if _viable(yf, horizon) and _viable(yv, horizon):
         best, scores = None, []
         for cand in CANDIDATES:
@@ -138,9 +138,9 @@ def _fit_proba(train: pl.DataFrame, test: pl.DataFrame, horizon: str, feats: lis
                 best = (ll, cand, it, m)
         ll, cand, n_trees, inner = best
         pv = inner.predict_proba(_xy(val, _cols(cand, feats)))[:, 1]
-        cal = fit_calibrator(pv, yv, calibration)
+        cal, used, cal_scores = select_calibrator(pv, yv, val["day"].to_numpy(), calibration)
         info.update(selected=True, val_logloss=ll, candidates=scores,
-                    val_base_rate=float(yv.mean()))
+                    val_base_rate=float(yv.mean()), calibration_val_brier=cal_scores)
     else:
         cand, n_trees = FALLBACK, FALLBACK_TREES
         info.update(selected=False)
@@ -148,7 +148,7 @@ def _fit_proba(train: pl.DataFrame, test: pl.DataFrame, horizon: str, feats: lis
     final = LGBMClassifier(**_params(seed, cand, n_trees)).fit(_xy(train, cols), y)
     raw = final.predict_proba(_xy(test, cols))[:, 1]
     info.update({**cand, "n_estimators": n_trees,
-                 "calibration": calibration if cal is not None else "none"})
+                 "calibration": used if cal is not None else "none"})
     return raw, (cal(raw) if cal is not None else raw), info
 
 
@@ -251,7 +251,7 @@ def _calibration_report(data: Dataset, pred: pl.DataFrame) -> dict:
 
 def walk_forward(data: Dataset, *, seed: int = 0, sizing: str = "edge",
                  sizer: str = "kelly", embargo_days: int = EMBARGO_DAYS,
-                 calibration: str = "isotonic") -> tuple[pl.DataFrame, dict]:
+                 calibration: str = "auto") -> tuple[pl.DataFrame, dict]:
     """Expanding-window predictions for every test year with a viable 1y fold."""
     if sizing not in SIZINGS:
         raise ValueError(f"unknown sizing {sizing!r}, expected one of {SIZINGS}")
@@ -299,7 +299,7 @@ def load_store(root: Path | str | None) -> tuple[dict, Path]:
 def fit_predict(train_years: Iterable[int], test_year: int,
                 drop_archetypes: Iterable[str] | None = None, *, data: Dataset | None = None,
                 root: Path | str | None = None, seed: int = 0, sizing: str = "edge",
-                embargo_days: int = EMBARGO_DAYS, calibration: str = "isotonic") -> pl.DataFrame:
+                embargo_days: int = EMBARGO_DAYS, calibration: str = "auto") -> pl.DataFrame:
     """Hold-out helper: train on `train_years` (purged and embargoed around `test_year`),
     predict `test_year`. Returns OUT_SCHEMA columns.
 

@@ -39,7 +39,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--train-every", type=int, default=5, help="trading days between train rows")
     ap.add_argument("--predict-every", type=int, default=1)
     ap.add_argument("--embargo-days", type=int, default=EMBARGO_DAYS)
-    ap.add_argument("--calibration", choices=list(CALIBRATIONS), default="isotonic",
+    ap.add_argument("--calibration", choices=list(CALIBRATIONS), default="auto",
                     help="post-hoc calibrator fitted on each fold's inner validation slice")
     a = ap.parse_args(argv)
 
