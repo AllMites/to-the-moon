@@ -28,7 +28,7 @@ Human lane: [HUMAN.md](HUMAN.md). Nothing in the build waits on it; fee numbers 
 
 ## Status
 - [x] W0  - [x] D  - [x] E  - [x] N  - [x] A  - [x] P (merged, skeleton only)
-- [ ] L  - [x] F
+- [x] L  - [x] F
 - [ ] M  - [ ] G
 - [ ] R
 - [ ] P2
