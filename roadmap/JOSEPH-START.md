@@ -9,7 +9,7 @@ You do only the things a person must do. Claude handles the code and git for you
 4. Start a session in that folder. A startup message should show recent commits, lane status and your tasks. If not, say: "Run the startup sync."
 5. Say: "Make a branch called joseph/setup and do all git for me." Never work on `main`.
 
-## Your tasks
+## Your tasks (live list: passbox/, shown by the startup message)
 1. **Email your BSP professor.** Draft: `roadmap/drafts/prof-email.md`. Fill in both surnames and send it. When they reply, paste the answer to Claude and say: "Save this in docs/decisions.md. Put the PSE fee numbers in config/fees.toml."
 2. **Choose where to submit paper 1.** Compare the BSP Review, the Philippine Review of Economics and one behavioral-finance conference. For each find the deadline and page limit. Tell Claude your top two and say: "Save this in docs/decisions.md."
 
