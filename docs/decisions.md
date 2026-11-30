@@ -17,3 +17,7 @@ Record the rule and the why. Newest last.
 13. **Fetch failures are loud.** A failed symbol or macro series raises or is reported in a returned summary; a run never looks complete when data is missing.
 14. **Bar corrections:** `load_bars` returns the latest revision for `as_of`; original-revision replay is out of scope for paper 1 and stated as a limit.
 15. **Data window:** real prices start 2009-08. Paper 1 uses 2009-2025; 10y labels only for starts through about 2015. Pre-2009, PSEi and delisted prices are an open request to the BSP professor (passbox).
+16. **Label fees scale with traded PHP notional; benchmark is fee-free** (a passive index is the reference; stated in the paper).
+17. **News coverage starts 2015-02-19** (GDELT 2). Before that news features are null, not zero. News-reactor signal is `news_tone_7 / 10`.
+18. **Executed vs skipped decisions:** runs table gets an `executed` flag; the model and grader use executed decisions only. Skipped sub-minimum orders are kept for audit but not labeled as decisions.
+19. **Stop-trading without delisting:** treated as exit at last close with a warning row in the run log.
