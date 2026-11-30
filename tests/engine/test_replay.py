@@ -172,6 +172,17 @@ def test_sell_with_fees_above_proceeds_never_overdraws_cash():
     assert [t.side for t in res.trades] == ["buy"]
 
 
+def test_delisting_liquidation_with_fees_above_proceeds_never_overdraws_cash():
+    fees = FeeModel(0.0, 20.0, 0.0, 0.0, 0.0, 0.0)  # flat 20 PHP minimum commission
+    gone = D0 + timedelta(days=3)
+    # all-in at 100, collapses to 1 (position worth 10 PHP < 20 PHP fee), then delists
+    bars = {"A": series("A", [100.0, 100.0, 1.0, 1.0], delisted_on=gone)}
+    res = run(BuyOnce({"A": 1.0}), bars, D0, gone, 1000.0, fees)
+    forced = [t for t in res.trades if t.reason == "delisted"]
+    assert len(forced) == 1 and forced[0].fees < 20.0
+    assert (res.cash >= 0.0).all()
+
+
 def test_no_trade_band_skips_small_orders_but_not_full_exit():
     fees = FeeModel(0.0025, 20.0, 0.12, 0.0, 0.0, 0.0, min_order_value=5000.0)
 
