@@ -1,0 +1,15 @@
+# PSE trading costs used by the replay engine (src/ttm/engine/fees.py).
+# All rates are fractions of gross trade value (0.0025 = 0.25%). Amounts in PHP.
+# Every value below is a PLACEHOLDER until confirmed (roadmap/HUMAN.md task 1).
+
+[commission]
+rate = 0.0025     # broker commission, 0.25% of gross. CONFIRM with BSP professor
+minimum = 20.0    # minimum commission per trade, PHP. CONFIRM with BSP professor
+vat_rate = 0.12   # VAT charged on the commission only. CONFIRM with BSP professor
+
+[exchange]
+pse_fee_rate = 0.00005   # PSE transaction fee, 0.005% of gross. CONFIRM with BSP professor
+sccp_fee_rate = 0.0001   # SCCP clearing fee, 0.01% of gross. CONFIRM with BSP professor
+
+[tax]
+sales_tax_rate = 0.001   # stock transaction (sales) tax on sells only, 0.1% of gross. CONFIRM with BSP professor
