@@ -21,3 +21,7 @@ Record the rule and the why. Newest last.
 17. **News coverage starts 2015-02-19** (GDELT 2). Before that news features are null, not zero. News-reactor signal is `news_tone_7 / 10`.
 18. **Executed vs skipped decisions:** runs table gets an `executed` flag; the model and grader use executed decisions only. Skipped sub-minimum orders are kept for audit but not labeled as decisions.
 19. **Stop-trading without delisting:** treated as exit at last close with a warning row in the run log.
+20. **Paper 1 headline horizon is 1y.** The 10y walk-forward is infeasible on 2009-2026 data: 10y labels exist only for decision years through ~2016 and 10y models can only be trained from ~2020, so no honest out-of-sample 10y grading exists. 10y is reported as a limit and as the reason for the extended-data request (passbox), not as a result.
+21. **Corporate-action breaks are treated as delistings.** Free prices are unadjusted; any daily move beyond the PSE +-50% limit marks a break: the series is cut there, the old segment liquidates at its last price and the new segment is a new symbol. No fake returns across splits, reverse splits or reused tickers.
+22. **Model acts on edge over base rate, not a fixed 0.6.** Sizing uses p minus the training base rate of outperformance. Grader compares like with like (per-name target weights normalized to the archetype's gross exposure that day).
+23. **Archetype order sizes respect the 5,000 PHP minimum** and rebalance only when drift exceeds a tolerance band, so micro top-ups do not dominate fees.
