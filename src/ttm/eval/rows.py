@@ -12,6 +12,8 @@ frame from `ttm.grader.join`, one row per graded 1y decision:
 """
 from __future__ import annotations
 
+import sys
+
 import polars as pl
 
 from ttm.grader.grade import join
@@ -51,7 +53,12 @@ def graded_rows(runs: pl.DataFrame, preds: pl.DataFrame, regimes: pl.DataFrame |
     tab = pl.DataFrame(
         [(int(y), float(b)) for y, b in (base_rates or {}).items() if b is not None],
         schema={"fold_year": g.schema["fold_year"], "base": pl.Float64}, orient="row")
-    g = g.join(tab, on="fold_year", how="left").with_columns(pl.col("base").fill_null(0.5))
+    g = g.join(tab, on="fold_year", how="left")
+    miss = g["base"].null_count()
+    if miss:  # loud, as in the grader: a 0.5 base rate changes the naive Brier and luck/skill
+        print(f"warning: no training base rate for {miss} of {g.height} graded rows; "
+              "scoring them against 0.5", file=sys.stderr)
+    g = g.with_columns(pl.col("base").fill_null(0.5))
     g = g.with_columns(
         ((pl.col("model_action") == pl.col("action"))
          | ((pl.col("action") == "sell") & (pl.col("model_w_lfl") == 0)).fill_null(False))

@@ -143,6 +143,12 @@ def test_fixture_run_fills_ablation_numbers_and_figures(tmp_path):
         assert "Not produced" not in (out / f"{f}.svg").read_text(encoding="utf-8")
 
 
+def test_missing_base_rate_is_loud(fx, capsys):
+    rows = graded_rows(fx["runs"], fx["preds"], None, {})
+    assert (rows["base"] == 0.5).all()
+    assert "no training base rate" in capsys.readouterr().err
+
+
 def test_importance_sums_a_features_rank_copy_and_raw_column():
     """Key names come from ttm.model itself, so a prefix change there cannot go unnoticed."""
     from ttm.model.calibrate import rank_cols
