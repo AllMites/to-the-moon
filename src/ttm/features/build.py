@@ -6,8 +6,10 @@ Leakage rules, all enforced here:
   close, 07:30 UTC), and never later than the end of the as_of date;
 - naive news timestamps are treated as UTC; tz-aware ones are converted to UTC.
 News features are null when no news frame is supplied or when the window starts before
-coverage (2013-04-01, docs/news-coverage.md). Zero rows inside a covered window gives
-count 0 and null tone.
+coverage: 2015-02-19, the first full day of GDELT 2 (15-minute publish stamps), the only
+source ttm.news loads. GKG 1.0 (2013-04 to 2015-02) is daily, needs a one-day lag
+(docs/news-coverage.md) and is not loaded, so a 2013-2015 window would read as "no news"
+(count 0) instead of unknown. Zero rows inside a covered window gives count 0 and null tone.
 """
 from __future__ import annotations
 
@@ -21,7 +23,7 @@ import polars as pl
 from ttm.data import load_bars, load_macro, store
 
 MACRO_SERIES = ["BSP_RATE", "PH_CPI", "PHP_USD", "OIL_BRENT", "SP500", "VIX"]
-NEWS_START = date(2013, 4, 1)
+NEWS_START = date(2015, 2, 19)  # GDELT 2 starts 2015-02-18 23:00 UTC
 NEWS_CUTOFF_UTC = time(8, 0)
 LOOKBACK_DAYS = 420  # calendar days of bars: covers 252 trading days with slack
 MACRO_DAYS = 500

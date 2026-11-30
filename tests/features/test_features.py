@@ -93,6 +93,16 @@ def test_news_null_before_coverage_and_without_news(root):
     assert z["news_n_7"] == 0.0 and z["news_tone_7"] is None and z["news_tone_chg"] is None
 
 
+def test_news_null_before_gdelt2_even_with_rows(root):
+    # 2013-04 to 2015-02 is GKG 1.0 only (daily, not loaded): unknown, never "no news"
+    news = _news()
+    for d in (date(2014, 6, 2), date(2015, 2, 25)):
+        f = build_features("AAA", d, root=root, news=news)
+        assert f["news_n_7"] is None and f["news_tone_7"] is None
+    f = build_features("AAA", date(2015, 2, 26), root=root, news=news)
+    assert f["news_n_7"] > 0 and f["news_tone_30"] is None  # 30-day window not covered yet
+
+
 def test_market_nulls_on_short_history_and_unknown_symbol(root):
     f = build_features("CCC", date(2012, 6, 10), root=root)  # IPO 2012-06-01
     assert f["mom_5"] is not None and f["mom_252"] is None and f["dd_252"] is None
