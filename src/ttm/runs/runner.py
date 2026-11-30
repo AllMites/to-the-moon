@@ -46,9 +46,10 @@ from ttm.labels import (
     INDEX_SYMBOLS,
     LabelConfig,
     drop_invalid_bars,
-    label_decisions,
+    label_pairs,
     stopped_trading_warnings,
 )
+from ttm.labels.outcome import EW_NAME, resolve_benchmark
 
 DEFAULT_ARCHETYPES = ("momentum", "disposition", "dca", "buyhold", "news")
 DEFAULT_CASH = 1_000_000.0
@@ -241,10 +242,17 @@ def run_grid(bars: dict[str, list[Bar]], specs: list[RunSpec], fees: FeeModel,
                         schema={"run_id": pl.Int64, "archetype": pl.Utf8,
                                 "params_id": pl.Utf8, "start": pl.Date})
     dec = dec.join(meta, on="run_id", how="left", maintain_order="left")
-    labeled = label_decisions(dec, bars, fees, cfg)
     cols = ["run_id", "archetype", "params_id", "start", "symbol", "day", "action", "weight",
             "notional", "executed"]
     lab = [f"label_{h}" for h in cfg.horizons] + [f"label_risk_{h}" for h in cfg.horizons]
+    # Label executed rows only: skipped ones get null labels anyway, and on real data a DCA
+    # run records ~10^5 skipped sub-minimum orders. Labels depend only on the key.
+    keys = ["symbol", "day", "notional"]
+    ex = dec.filter(pl.col("executed")).select(keys).unique(keys, maintain_order=True)
+    labels = label_pairs(ex.iter_rows(), bars, fees, cfg).select(keys + lab)
+    name = resolve_benchmark(bars, cfg)
+    labeled = dec.join(labels, on=keys, how="left", maintain_order="left").with_columns(
+        pl.lit(EW_NAME if name == "EW" else name).alias("benchmark"))
     # Skipped decisions stay for audit but are not decisions to learn from: null labels.
     labeled = labeled.with_columns([pl.when(pl.col("executed")).then(pl.col(c)).alias(c)
                                     for c in lab])

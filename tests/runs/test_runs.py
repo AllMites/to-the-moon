@@ -224,3 +224,15 @@ def test_skipped_orders_are_flagged_and_unlabeled():
     assert small["label_risk_1y"].null_count() == small.height
     assert executed_share(small) == 0.0
     assert executed_share(pl.concat([ok, small])) == pytest.approx(1 / (1 + small.height))
+
+
+def test_thin_params_keeps_k_per_archetype_and_ends():
+    from ttm.runs.__main__ import thin_params
+    from ttm.runs.runner import build_specs
+    sp = build_specs([date(2010, 1, 4), date(2011, 1, 3)], ("momentum", "buyhold"))
+    t = thin_params(sp, 3)
+    for arch in ("momentum", "buyhold"):
+        pids = [s.params_id for s in sp if s.archetype == arch]
+        kept = {s.params_id for s in t if s.archetype == arch}
+        assert len(kept) == 3 and pids[0] in kept and pids[-1] in kept
+    assert len(t) == 2 * 3 * 2 and len({s.run_id for s in t}) == len(t)

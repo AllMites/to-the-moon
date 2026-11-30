@@ -28,6 +28,19 @@ from ttm.runs.runner import (
 )
 
 
+def thin_params(specs: list, k: int) -> list:
+    """Keep k evenly spaced param sets (grid order) per archetype; run ids are kept."""
+    pids: dict[str, list[str]] = {}
+    for sp in specs:
+        if sp.params_id not in pids.setdefault(sp.archetype, []):
+            pids[sp.archetype].append(sp.params_id)
+    keep = set()
+    for arch, ps in pids.items():
+        n = min(k, len(ps))
+        keep |= {(arch, ps[round(i * (len(ps) - 1) / max(n - 1, 1))]) for i in range(n)}
+    return [sp for sp in specs if (sp.archetype, sp.params_id) in keep]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m ttm.runs", description=__doc__)
     src = ap.add_mutually_exclusive_group()
@@ -43,6 +56,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fees", default=None, help="fees toml (default config/fees.toml)")
     ap.add_argument("--cash", type=float, default=DEFAULT_CASH)
     ap.add_argument("--limit", type=int, default=None, help="only the first N runs")
+    ap.add_argument("--params-per-archetype", type=int, default=None,
+                    help="keep K evenly spaced param sets of each archetype grid")
     ap.add_argument("--news", default=None,
                     help="news parquet (ttm.news.SCHEMA) for the news archetype; --real "
                          "default <root>/news.parquet, --fixture uses the bundled fixture")
@@ -69,6 +84,8 @@ def main(argv: list[str] | None = None) -> int:
                     load_news(datetime(1900, 1, 1), datetime(2100, 1, 1),
                               datetime(2100, 1, 1), source="fixture"))
         specs = default_specs(bars, archetypes, a.seed, a.every_months)
+        if a.params_per_archetype is not None:
+            specs = thin_params(specs, a.params_per_archetype)
         if a.limit is not None:
             specs = specs[: a.limit]
         cfg = LabelConfig(benchmark=a.benchmark)
