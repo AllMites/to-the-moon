@@ -278,6 +278,118 @@ def test_walk_forward_rank_option(data, wf):
         walk_forward(data, sizing="kelly")
 
 
+# --- inner validation, rank features, calibration ------------------------------------------
+
+def test_inner_val_strictly_after_rest_and_purged(data):
+    from ttm.model.calibrate import VAL_DAYS, inner_split
+    from ttm.model.split import walk_forward_train
+    seen = 0
+    for y in range(2012, 2021):
+        tr = walk_forward_train(data.rows, "1y", y)
+        fit, val = inner_split(tr, "1y")
+        assert val.height and val["day"].min() >= tr["day"].max() - timedelta(days=VAL_DAYS - 1)
+        assert fit.height + val.height <= tr.height
+        if fit.height:
+            seen += 1
+            assert fit["day"].max() < val["day"].min()  # strictly earlier
+            assert fit["label_end_1y"].max() < val["day"].min()  # purged: labels end before
+            dropped = tr.filter((pl.col("day") < val["day"].min())
+                                & (pl.col("label_end_1y") >= val["day"].min()))
+            assert dropped.height > 0  # the purge did work
+    assert seen >= 3
+
+
+def test_inner_split_holdout_years(data):
+    """fit_predict's train years straddle the test year; the slice is still the latest."""
+    from ttm.model.calibrate import inner_split
+    from ttm.model.split import years_train
+    tr = years_train(data.rows, "1y", [2010, 2011, 2012, 2016, 2017], 2014)
+    fit, val = inner_split(tr, "1y")
+    assert val["day"].dt.year().min() >= 2016 and fit["label_end_1y"].max() < val["day"].min()
+
+
+def test_test_fold_labels_do_not_change_predictions(data, wf):
+    """Scramble: flip every label in year Y. Folds <= Y (whose test rows they are) must give
+    identical predictions and identical chosen hyperparameters and calibrator; a later fold
+    that trains on year Y must change (the scramble bites)."""
+    yr = pl.col("day").dt.year() == Y
+    rows = data.rows.with_columns(
+        pl.when(yr).then(~pl.col("y_1y")).otherwise(pl.col("y_1y")).alias("y_1y"),
+        pl.when(yr).then(-pl.col("label_1y")).otherwise(pl.col("label_1y")).alias("label_1y"))
+    from ttm.model.dataset import Dataset
+    pred2, meta2 = walk_forward(Dataset(rows, data.benchmark), seed=0)
+    keep = pl.col("fold_year") <= Y
+    a, b = wf[0].filter(keep), pred2.filter(keep)
+    assert a.filter(pl.col("fold_year") == Y).height > 0
+    assert a.equals(b)
+    f1 = {f["test_year"]: f["hp_1y"] for f in wf[1]["folds"]}
+    f2 = {f["test_year"]: f["hp_1y"] for f in meta2["folds"]}
+    assert all(f1[y] == f2[y] for y in f1 if y <= Y)
+    assert f1[Y]["selected"]  # fold Y really ran the inner selection + calibrator
+    later = pl.col("fold_year") >= Y + 2
+    assert not wf[0].filter(later)["p_out_1y"].equals(pred2.filter(later)["p_out_1y"])
+
+
+def test_meta_records_hyperparameters_per_fold(wf):
+    from ttm.model.train import CANDIDATES
+    _, meta = wf
+    fitted = [f for f in meta["folds"] if f["fitted"]]
+    sel = [f["hp_1y"] for f in fitted if f["hp_1y"]["selected"]]
+    assert sel and meta["calibration"] == "auto"
+    for hp in (f["hp_1y"] for f in fitted):
+        assert {"features", "num_leaves", "min_child_samples", "n_estimators",
+                "calibration", "n_inner_fit", "n_val"} <= set(hp)
+    for hp in sel:
+        assert len(hp["candidates"]) == len(CANDIDATES)
+        assert hp["val_logloss"] == min(c["val_logloss"] for c in hp["candidates"])
+        s = hp["calibration_val_brier"]
+        assert hp["calibration"] == (min(s, key=s.get) if s else "none")
+    rep = meta["calibration_report"]
+    assert rep["rows"] > 0 and {"raw", "calibrated"} <= set(rep)
+
+
+def test_rank_features_within_day(data):
+    from ttm.model.calibrate import add_rank_features, rank_cols
+    feats = data.features
+    rc = rank_cols(feats)
+    assert rc and all(c.removeprefix("xr_") in feats for c in rc)
+    r = add_rank_features(data.rows, feats)
+    v = r[rc[0]].drop_nulls()
+    assert v.min() > 0 and v.max() < 1
+    day = r["day"][len(r) // 2]
+    one = add_rank_features(data.rows.filter(pl.col("day") == day), feats)
+    assert one[rc[0]].equals(r.filter(pl.col("day") == day)[rc[0]])  # same-day inputs only
+
+
+@pytest.mark.parametrize("method", ["isotonic", "platt"])
+def test_calibrator_fixes_overconfidence(method):
+    from ttm.model.calibrate import fit_calibrator
+    rng = np.random.default_rng(0)
+    true = rng.uniform(0.1, 0.4, 20000)
+    y = (rng.random(true.size) < true).astype(int)
+    raw = np.clip(0.25 + 2.5 * (true - 0.25), 0, 1)  # overconfident at both ends
+    cal = fit_calibrator(raw[:10000], y[:10000], method)
+    p = cal(raw[10000:])
+    def err(q):
+        return np.mean((q - true[10000:]) ** 2)
+    assert err(p) < err(raw[10000:]) and p.min() >= 0.01 and p.max() <= 0.99
+    assert fit_calibrator(raw, y, "none") is None
+
+
+def test_auto_calibration_chosen_inside_slice():
+    """auto scores none/platt/isotonic on the later half of the slice only."""
+    from ttm.model.calibrate import select_calibrator
+    rng = np.random.default_rng(1)
+    day = np.repeat(np.arange(200), 50)
+    true = rng.uniform(0.1, 0.4, day.size)
+    y = (rng.random(day.size) < true).astype(int)
+    over = np.clip(0.25 + 2.5 * (true - 0.25), 0, 1)
+    cal, used, s = select_calibrator(over, y, day)
+    assert used != "none" and cal is not None and s[used] == min(s.values())
+    _, used2, s2 = select_calibrator(true, y, day)  # already calibrated
+    assert s2["none"] <= s2["platt"] + 1e-3 and s2[used2] == min(s2.values())
+
+
 # --- CLI -----------------------------------------------------------------------------------
 
 def test_cli_fixture_end_to_end(tmp_path):
