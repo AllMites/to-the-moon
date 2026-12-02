@@ -1,0 +1,51 @@
+# Publish portal/index.html to Cloudflare (Worker "ttm-portal", static assets only).
+# Decision 43: the site sits behind Cloudflare Access, so only Daniel and Joseph can open it.
+# Nothing deploys until Daniel sets the repo variable PORTAL_DEPLOY to "on", which he does
+# only after the Access policy exists (docs/portal-hosting.md). Bot pushes made with the
+# GITHUB_TOKEN do not trigger `push`, so the ledger and control jobs trigger this through
+# workflow_run instead.
+name: portal-deploy
+
+on:
+  push:
+    branches: [main]
+    paths: [portal/index.html]
+  workflow_run:
+    workflows: [ledger, control]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portal-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: >-
+      vars.PORTAL_DEPLOY == 'on' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Stage only the page (never the fixture folder)
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          cp portal/index.html "$RUNNER_TEMP/site/index.html"
+          printf 'User-agent: *\nDisallow: /\n' > "$RUNNER_TEMP/site/robots.txt"
+
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            deploy --name ttm-portal --assets ${{ runner.temp }}/site
+            --compatibility-date 2026-12-01
