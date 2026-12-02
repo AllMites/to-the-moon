@@ -93,28 +93,16 @@ Rules for every control:
 - The portal shows results we computed. It never republishes raw PSE price data (EDGE terms: personal, non-commercial use).
 - Look: house style (near-black ground, one lime accent, cut-paper cards), light variant, mobile gutter.
 
-How the portal is delivered is systems decision S1 below.
+Delivery: decision S1 below.
 
-## 7. Systems decisions (Daniel's call)
+## 7. Systems decisions (decided by Daniel, 2026-12-03)
 
-Recommended option first.
-
-**S1. Portal delivery.**
-- A (Rec): a static dashboard built from repo files after every run, plus controls done by telling your Claude ("pause the ledger", "submit this idea"), which edits `control/` and commits. Nothing to host, nothing to secure, works for Joseph today.
-- B: a small local web app on each PC with real buttons that write `control/` and commit. More to build and keep running; buttons instead of sentences.
-- C: a hosted private app with sign-in (Supabase), usable from a phone. Most convenient, most to secure, and results leave the two PCs.
-
-**S2. Where the daily run lives.**
-- A (Rec): a scheduled task on Daniel's PC after the PSE close, with a missed-day check that backfills and marks the gap in the ledger.
-- B: GitHub Actions on a schedule. Survives the PC being off; needs the data refetched in the cloud each run and the repo's Actions minutes.
-
-**S3. Who generates new ideas.**
-- A (Rec): Claude Code lane sessions on the subscription, started on demand or weekly. No API key in the pipeline, no per-token bill.
-- B: a script calling the Claude API on a schedule. Fully hands-off; needs an API key and a budget cap.
-
-**S4. Second approver.**
-- A (Rec): Daniel alone approves book changes; Joseph is notified through the passbox.
-- B: both must approve. Safer, slower, and Joseph has said he is not technical.
+| # | Decision | Consequence |
+|---|---|---|
+| S1 | **Portal = static dashboard + Claude as the controls.** The dashboard is rebuilt from repo files after every run. Controls are sentences to your Claude ("pause the ledger", "submit this idea"), which edits `control/` and commits. | Nothing to host or secure. No buttons in v1. |
+| S2 | **Daily run = GitHub Actions**, scheduled after the PSE close. | Runs with the PC off. `data/` is gitignored, so the job keeps the store in the Actions cache and fetches only new days (a cold start refetches everything, about 300 requests at one per second). The job commits the new ledger file and the rebuilt dashboard. Raw price data never goes into the repo or a public artifact. Risk: EDGE may refuse cloud addresses; the job then fails loudly and the same command runs on Daniel's PC as the fallback. A missed day is backfilled and marked in the ledger. |
+| S3 | **Ideas come from Claude Code lane sessions**, on demand or weekly. | No API key in the pipeline. |
+| S4 | **Daniel alone approves book changes**; Joseph is told through the passbox. | One approver, full history in `control/` commits. |
 
 ## 8. Phases
 
@@ -140,7 +128,7 @@ Assumption: one agent finishes one large, well-briefed task in about 30 minutes.
 | 0 | 0:00 to 0:30 | Planner, inline: research contracts (`Signal`, `Trial`, `Verdict`), control file schema, lane briefs | Frozen contracts; gate green |
 | 1 | 0:30 to 1:30 | **T1** dividends and corporate actions from EDGE, total-return series. **T2** FMETF fetch and rebuilt index. **T3** liquidity, spread estimate, board lots, cost model. **C** court, registry, sealed-data lock, planted tests (on fixtures). **PT1** portal shell and build script on fixture data | Truth layer and court exist separately |
 | 2 | 1:30 to 2:30 | **S1** price and volume families. **S2** calendar and dividend families. **S3** macro and news families. **B** score-to-policy builder and a fast screener. **Q** idea queue and control file reader | About 15 families runnable through the court |
-| 3 | 2:30 to 3:45 | **SR** search runner, then the first full sweep in the background (compute, about 1 hour on the 32-core box). **K** book: combiner, sizing, order list. **L** ledger writer, hash chain, scheduled task. **PT2** portal screens on real outputs | Sweep running; book and ledger code ready |
+| 3 | 2:30 to 3:45 | **SR** search runner, then the first full sweep in the background (compute, about 1 hour on the 32-core box). **K** book: combiner, sizing, order list. **L** ledger writer, hash chain, GitHub Actions workflow with cached data store. **PT2** portal screens on real outputs | Sweep running; book and ledger code ready |
 | 4 | 3:45 to 5:00 | **V** verdict report from the sweep. **I** idea-generation loop: agents propose, commit the hypothesis, the court scores it (2 to 3 rounds). **RV** Opus review of court and truth layer for leaks | In-sample verdict table; first ledger entry written |
 | 5 | 5:00 to 6:00 | Freeze review, fixes, docs, decisions appended, lanes merged and deleted | Day-one state below |
 
@@ -161,7 +149,6 @@ Assumption: one agent finishes one large, well-briefed task in about 30 minutes.
 | Who | Task |
 |---|---|
 | Daniel | Paste the PSE EDGE terms into `docs/pse-terms.md` (already in the passbox). The dividend scrape stays inside "personal, non-commercial" either way; this confirms it. |
-| Daniel | Answer S1 to S4. |
 | Daniel | Before phase 6 only: decide the real amount and the loss limit at which it stops. |
 | Joseph | Existing passbox ask to the professor: add "PSEi history and delisted-name prices" to the request. |
 
@@ -171,4 +158,4 @@ Assumption: one agent finishes one large, well-briefed task in about 30 minutes.
 - **Data error looks like edge.** Mitigated by phase 1's reconciliation and by requiring results to hold in the most liquid bucket.
 - **Search overfits anyway.** Mitigated by the registry count, the pass rule, the sealed data, then paper trading. Four gates, each stricter.
 - **Survivors only.** EDGE has no delisted names, so every backtest is flattered. Reported as a band (decision 8's sensitivity method), and paper trading is immune to it.
-- **PC is off.** The daily run misses a day. The ledger records the gap instead of hiding it.
+- **Daily run fails** (EDGE blocks the cloud runner, or an outage). The job fails loudly, the PC fallback runs the same command, and the ledger records the gap instead of hiding it.
