@@ -1,0 +1,49 @@
+{
+ "created_at": "2026-12-02T17:08:17+00:00",
+ "end": "2022-12-29",
+ "family": "combo",
+ "idea": null,
+ "name": "combo(lottery_21+trend_200)",
+ "params": {
+  "parts": [
+   "lottery_21",
+   "trend_200"
+  ]
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "b6b489e951e3335769097bf675d1763239252769",
+ "verdict": {
+  "ann_excess": -0.13224779377112297,
+  "ann_ret": -0.08823240319528802,
+  "deflated_sharpe_p": 5.532800909672658e-09,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.18790236899150561,
+    -0.06265401298757828
+   ],
+   "ann_excess_liquid": -0.14535680301424658,
+   "ann_gross_excess": 0.000519147282618132,
+   "n_trials_at_judgement": 148,
+   "trial_sharpe_var": 0.16953806542617397
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.72563580952495,
+  "n_days": 2705,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -0.6360202367469874,
+  "subperiods_positive": 0,
+  "turnover": 6.068078844511589
+ }
+}

@@ -1,0 +1,47 @@
+{
+ "created_at": "2026-12-02T17:09:15+00:00",
+ "end": "2022-12-29",
+ "family": "news_tilt",
+ "idea": null,
+ "name": "news_tilt_7_252",
+ "params": {
+  "beta_window": 252,
+  "window": 7
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 252,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "ee28e818324e817ae0f067d1b749dbcbf890a882",
+ "verdict": {
+  "ann_excess": 0.06063818470089747,
+  "ann_ret": 0.027276116072808998,
+  "deflated_sharpe_p": 0.007254661176427484,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.11106916829857408,
+    0.2739705312532814
+   ],
+   "ann_excess_liquid": -0.1063536204435277,
+   "ann_gross_excess": 0.08281663168275379,
+   "n_trials_at_judgement": 167,
+   "trial_sharpe_var": 0.171769278912646
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.6705470149508176,
+  "n_days": 1853,
+  "passed": false,
+  "pbo": null,
+  "sharpe": 0.22600161739795416,
+  "subperiods_positive": 2,
+  "turnover": 0.8883337775761777
+ }
+}

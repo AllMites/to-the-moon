@@ -90,3 +90,13 @@ def test_search_pbo_veto():
         assert report.search_summary(table=df)["survivors"] == 1
     finally:
         report._pbo = orig
+
+
+def test_export_trials_copies_json_only(tmp_path):
+    from ttm.research import report
+    src = tmp_path / "trials"
+    src.mkdir()
+    (src / "a.json").write_text("{}")
+    (src / "a.npy").write_bytes(b"x")
+    assert report.export_trials(tmp_path, tmp_path / "out") == 1
+    assert [p.name for p in (tmp_path / "out").iterdir()] == ["a.json"]

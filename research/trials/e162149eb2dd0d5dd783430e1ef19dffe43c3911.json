@@ -1,0 +1,49 @@
+{
+ "created_at": "2026-12-02T17:08:15+00:00",
+ "end": "2022-12-29",
+ "family": "combo",
+ "idea": null,
+ "name": "combo(attfade_5+illiq_63)",
+ "params": {
+  "parts": [
+   "attfade_5",
+   "illiq_63"
+  ]
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "e162149eb2dd0d5dd783430e1ef19dffe43c3911",
+ "verdict": {
+  "ann_excess": -0.24951072978798278,
+  "ann_ret": -0.19687837045834933,
+  "deflated_sharpe_p": 4.195779889317047e-13,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.3526521257465946,
+    -0.15722544385843035
+   ],
+   "ann_excess_liquid": -0.3599649010879204,
+   "ann_gross_excess": -0.07042418231877491,
+   "n_trials_at_judgement": 145,
+   "trial_sharpe_var": 0.16764648697805765
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.9325676896840951,
+  "n_days": 2843,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -1.0280412525955573,
+  "subperiods_positive": 0,
+  "turnover": 6.855717423563288
+ }
+}

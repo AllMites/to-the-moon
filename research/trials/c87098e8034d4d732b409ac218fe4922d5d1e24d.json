@@ -1,0 +1,46 @@
+{
+ "created_at": "2026-12-02T17:07:22+00:00",
+ "end": "2022-12-29",
+ "family": "us_lead",
+ "idea": null,
+ "name": "us_lead_252",
+ "params": {
+  "beta_window": 252
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 63,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "c87098e8034d4d732b409ac218fe4922d5d1e24d",
+ "verdict": {
+  "ann_excess": -0.12288755194460892,
+  "ann_ret": -0.08823579700288431,
+  "deflated_sharpe_p": 2.706912082562623e-05,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.21933254212389608,
+    -0.03512684033680845
+   ],
+   "ann_excess_liquid": -0.11086119657934215,
+   "ann_gross_excess": -0.041659781124660095,
+   "n_trials_at_judgement": 18,
+   "trial_sharpe_var": 0.13320850539051582
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.7761214961417887,
+  "n_days": 2841,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -0.5163684782728283,
+  "subperiods_positive": 0,
+  "turnover": 3.236399021995053
+ }
+}

@@ -1,0 +1,49 @@
+{
+ "created_at": "2026-12-02T17:08:15+00:00",
+ "end": "2022-12-29",
+ "family": "combo",
+ "idea": null,
+ "name": "combo(illiq_63+lottery_21)",
+ "params": {
+  "parts": [
+   "illiq_63",
+   "lottery_21"
+  ]
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "b72d09420ab64a1f32f627e6fdb3aa9668b8871f",
+ "verdict": {
+  "ann_excess": -0.20261128844174886,
+  "ann_ret": -0.1511354574772953,
+  "deflated_sharpe_p": 3.3297944547117777e-12,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.2806342341832553,
+    -0.12054496963489024
+   ],
+   "ann_excess_liquid": -0.22980669854126534,
+   "ann_gross_excess": -0.04346002104872469,
+   "n_trials_at_judgement": 144,
+   "trial_sharpe_var": 0.16810045279208788
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.8816925477806623,
+  "n_days": 2843,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -0.9689160027116666,
+  "subperiods_positive": 0,
+  "turnover": 6.828234639221909
+ }
+}

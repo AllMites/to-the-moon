@@ -1,0 +1,49 @@
+{
+ "created_at": "2026-12-02T17:08:08+00:00",
+ "end": "2022-12-29",
+ "family": "combo",
+ "idea": null,
+ "name": "combo(high52w_252+lowvol_63)",
+ "params": {
+  "parts": [
+   "high52w_252",
+   "lowvol_63"
+  ]
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "07157f0f6f1261eddf93f70ba691a727d91a561b",
+ "verdict": {
+  "ann_excess": -0.03381014088476796,
+  "ann_ret": -0.0003993958554767696,
+  "deflated_sharpe_p": 2.891119910333761e-05,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.094879454540855,
+    0.027312876939126072
+   ],
+   "ann_excess_liquid": -0.04875492438537342,
+   "ann_gross_excess": 0.037002517493,
+   "n_trials_at_judgement": 130,
+   "trial_sharpe_var": 0.16594132446649054
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.4824254723458651,
+  "n_days": 2653,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -0.17008785536356902,
+  "subperiods_positive": 1,
+  "turnover": 3.2765697875986843
+ }
+}

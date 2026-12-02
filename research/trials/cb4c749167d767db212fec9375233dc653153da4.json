@@ -1,0 +1,46 @@
+{
+ "created_at": "2026-12-02T17:09:19+00:00",
+ "end": "2022-12-29",
+ "family": "low_vol",
+ "idea": null,
+ "name": "lowvol_252",
+ "params": {
+  "window": 252
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 126,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "cb4c749167d767db212fec9375233dc653153da4",
+ "verdict": {
+  "ann_excess": -0.06610004674992749,
+  "ann_ret": -0.031125378351817723,
+  "deflated_sharpe_p": 9.153980594769406e-07,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.129706922932083,
+    -0.00498331588180186
+   ],
+   "ann_excess_liquid": -0.052366982418687494,
+   "ann_gross_excess": -0.04886705561208839,
+   "n_trials_at_judgement": 188,
+   "trial_sharpe_var": 0.16832310818088572
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.6414156900502551,
+  "n_days": 2653,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -0.33956648595264416,
+  "subperiods_positive": 0,
+  "turnover": 0.8866007643292458
+ }
+}

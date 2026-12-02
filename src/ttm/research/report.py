@@ -281,5 +281,25 @@ def write_markdown(path=DEFAULT_REPORT, root=None, *,
                    days: Sequence[date] | None = None) -> Path:
     p = REPO / DEFAULT_REPORT if path == DEFAULT_REPORT else Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(render(root, days=days), encoding="utf-8")
+    text = render(root, days=days)
+    notes = REPO / "docs" / "factory-notes.md"  # the planner's hand-written reading, kept
+    if notes.exists() and "## Each kind of idea" in text:
+        i = text.index("## Each kind of idea")
+        text = text[:i] + notes.read_text("utf-8").rstrip() + "\n\n" + text[i:]
+    p.write_text(text, encoding="utf-8")
     return p
+
+
+def export_trials(root=None, dest=None) -> int:
+    """Copy every trial record (JSON only, verdicts, no prices or returns) to research/trials/
+    so the portal can show research where the data store is absent. Returns the count."""
+    import shutil
+
+    from ttm.research import registry
+    dest = Path(dest) if dest is not None else REPO / "research" / "trials"
+    dest.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for f in sorted(registry.trials_dir(root).glob("*.json")):
+        shutil.copyfile(f, dest / f.name)
+        n += 1
+    return n

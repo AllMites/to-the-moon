@@ -1,0 +1,46 @@
+{
+ "created_at": "2026-12-02T17:09:21+00:00",
+ "end": "2022-12-29",
+ "family": "illiquidity",
+ "idea": null,
+ "name": "illiq_63",
+ "params": {
+  "window": 63
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 252,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "9a542a62d89b4aac85a1ed1a6acf87f274b12aab",
+ "verdict": {
+  "ann_excess": -0.05333238364854715,
+  "ann_ret": -0.019536907863327402,
+  "deflated_sharpe_p": 2.2370325883055044e-06,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.15356277318339948,
+    0.04287761582224332
+   ],
+   "ann_excess_liquid": -0.12459464344578146,
+   "ann_gross_excess": -0.027716813376661927,
+   "n_trials_at_judgement": 195,
+   "trial_sharpe_var": 0.1695630865731778
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.4921898551660504,
+  "n_days": 2843,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -0.2287251725409583,
+  "subperiods_positive": 2,
+  "turnover": 0.9318861232401349
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "created_at": "2026-12-02T17:07:20+00:00",
+ "end": "2022-12-29",
+ "family": "macro_tilt",
+ "idea": null,
+ "name": "macro_tilt_oil_brent_252_63",
+ "params": {
+  "beta_window": 252,
+  "factor": "OIL_BRENT",
+  "trend_window": 63
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "892531b22d2e58906e32ee723ae7eebc11608b3e",
+ "verdict": {
+  "ann_excess": -0.22779423357166367,
+  "ann_ret": -0.17950479869284475,
+  "deflated_sharpe_p": 2.5255456286631618e-08,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.3118700215930096,
+    -0.14268308137187963
+   ],
+   "ann_excess_liquid": -0.2343994933373778,
+   "ann_gross_excess": -0.08064968680028409,
+   "n_trials_at_judgement": 9,
+   "trial_sharpe_var": 0.18153973672498122
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.9160277961457872,
+  "n_days": 2842,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -0.9454665981621493,
+  "subperiods_positive": 0,
+  "turnover": 5.695475050032754
+ }
+}

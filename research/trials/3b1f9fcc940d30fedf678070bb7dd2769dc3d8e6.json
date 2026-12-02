@@ -1,0 +1,49 @@
+{
+ "created_at": "2026-12-02T17:08:11+00:00",
+ "end": "2022-12-29",
+ "family": "combo",
+ "idea": null,
+ "name": "combo(lottery_21+lowbeta_252)",
+ "params": {
+  "parts": [
+   "lottery_21",
+   "lowbeta_252"
+  ]
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "3b1f9fcc940d30fedf678070bb7dd2769dc3d8e6",
+ "verdict": {
+  "ann_excess": -0.195681119868895,
+  "ann_ret": -0.14972300017132711,
+  "deflated_sharpe_p": 2.0347444294820338e-11,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.26851657559967224,
+    -0.11200562959128782
+   ],
+   "ann_excess_liquid": -0.19598899773949352,
+   "ann_gross_excess": -0.06877314283838502,
+   "n_trials_at_judgement": 137,
+   "trial_sharpe_var": 0.16434634084918992
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.8593090806432397,
+  "n_days": 2653,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -0.9566730286851357,
+  "subperiods_positive": 0,
+  "turnover": 5.488129643615888
+ }
+}

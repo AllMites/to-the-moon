@@ -1,0 +1,48 @@
+{
+ "created_at": "2026-12-02T17:07:21+00:00",
+ "end": "2022-12-29",
+ "family": "macro_tilt",
+ "idea": null,
+ "name": "macro_tilt_vix_252_63",
+ "params": {
+  "beta_window": 252,
+  "factor": "VIX",
+  "trend_window": 63
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "0eb55af3ad94de20734f3eb5cfb5ec8c88f6bec0",
+ "verdict": {
+  "ann_excess": -0.23235449079544296,
+  "ann_ret": -0.18266568605321742,
+  "deflated_sharpe_p": 2.338472006707367e-08,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.32444308218273094,
+    -0.12737397282557658
+   ],
+   "ann_excess_liquid": -0.22736413562725374,
+   "ann_gross_excess": -0.05742859741274483,
+   "n_trials_at_judgement": 11,
+   "trial_sharpe_var": 0.15923658947053354
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.9301323750395984,
+  "n_days": 2842,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -0.9648450262977518,
+  "subperiods_positive": 0,
+  "turnover": 6.82701063832918
+ }
+}

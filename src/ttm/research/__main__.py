@@ -19,6 +19,7 @@ def main(argv: list[str] | None = None) -> int:
         search.run(limit=a.limit, search=a.search)
     else:
         print(f"wrote {report.write_markdown(a.out)}")
+        print(f"exported {report.export_trials()} trial records to research/trials/")
     return 0
 
 

@@ -1,0 +1,49 @@
+{
+ "created_at": "2026-12-02T17:08:10+00:00",
+ "end": "2022-12-29",
+ "family": "combo",
+ "idea": null,
+ "name": "combo(lowvol_63+trend_200)",
+ "params": {
+  "parts": [
+   "lowvol_63",
+   "trend_200"
+  ]
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "e52586709ec21d3814e99b6096bae51a42c2af0d",
+ "verdict": {
+  "ann_excess": -0.01955359104080198,
+  "ann_ret": 0.022266783528957834,
+  "deflated_sharpe_p": 6.459805717673953e-05,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.07943463900163478,
+    0.04902647679810573
+   ],
+   "ann_excess_liquid": -0.04912487426224092,
+   "ann_gross_excess": 0.06090064163964529,
+   "n_trials_at_judgement": 134,
+   "trial_sharpe_var": 0.16549074645434658
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.4865256911939234,
+  "n_days": 2705,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -0.09705793681168032,
+  "subperiods_positive": 2,
+  "turnover": 3.7408485983964366
+ }
+}

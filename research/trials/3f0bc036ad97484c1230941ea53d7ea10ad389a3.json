@@ -1,0 +1,46 @@
+{
+ "created_at": "2026-12-02T17:09:22+00:00",
+ "end": "2022-12-29",
+ "family": "lottery_avoid",
+ "idea": null,
+ "name": "lottery_63",
+ "params": {
+  "window": 63
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 126,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "3f0bc036ad97484c1230941ea53d7ea10ad389a3",
+ "verdict": {
+  "ann_excess": -0.036193438445164115,
+  "ann_ret": 0.005316137487677786,
+  "deflated_sharpe_p": 4.503617576573767e-06,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.10012597431199448,
+    0.018820592358251453
+   ],
+   "ann_excess_liquid": -0.04408468026730061,
+   "ann_gross_excess": -0.009221993757146992,
+   "n_trials_at_judgement": 200,
+   "trial_sharpe_var": 0.16916594643928778
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.5462277866285574,
+  "n_days": 2842,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -0.18341376586560068,
+  "subperiods_positive": 0,
+  "turnover": 1.3466651564831236
+ }
+}

@@ -1,0 +1,49 @@
+{
+ "created_at": "2026-12-02T17:08:16+00:00",
+ "end": "2022-12-29",
+ "family": "combo",
+ "idea": null,
+ "name": "combo(illiq_63+trend_200)",
+ "params": {
+  "parts": [
+   "illiq_63",
+   "trend_200"
+  ]
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "6f69800e83bf063691d0bc9bf5a5ce023b5669fb",
+ "verdict": {
+  "ann_excess": -0.08433355818038624,
+  "ann_ret": -0.05449682764661745,
+  "deflated_sharpe_p": 1.5777125081028167e-06,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.19101521842544686,
+    0.02501734183828919
+   ],
+   "ann_excess_liquid": -0.09729223572984402,
+   "ann_gross_excess": 0.029847741250321518,
+   "n_trials_at_judgement": 146,
+   "trial_sharpe_var": 0.16748011873169896
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.6480272874617079,
+  "n_days": 2705,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -0.32848561903294066,
+  "subperiods_positive": 1,
+  "turnover": 4.128195721473255
+ }
+}

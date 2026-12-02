@@ -1,0 +1,47 @@
+{
+ "created_at": "2026-12-02T17:09:17+00:00",
+ "end": "2022-12-29",
+ "family": "momentum",
+ "idea": null,
+ "name": "mom_126_21",
+ "params": {
+  "lookback": 126,
+  "skip": 21
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 126,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "bea43ae03f69a2f2f6c9ab9eeaa81a99a520d9cc",
+ "verdict": {
+  "ann_excess": -0.14309428038460079,
+  "ann_ret": -0.1105735961523544,
+  "deflated_sharpe_p": 5.413639869651868e-09,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.23991951234878955,
+    -0.045185818497339755
+   ],
+   "ann_excess_liquid": -0.1310227201902538,
+   "ann_gross_excess": -0.09888602294046966,
+   "n_trials_at_judgement": 176,
+   "trial_sharpe_var": 0.17290354355149407
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.7696532578512427,
+  "n_days": 2779,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -0.5806293422006634,
+  "subperiods_positive": 0,
+  "turnover": 1.7585163143667135
+ }
+}

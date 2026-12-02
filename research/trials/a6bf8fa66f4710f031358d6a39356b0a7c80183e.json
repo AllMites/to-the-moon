@@ -1,0 +1,46 @@
+{
+ "created_at": "2026-12-02T17:07:31+00:00",
+ "end": "2022-12-29",
+ "family": "trend",
+ "idea": null,
+ "name": "trend_200",
+ "params": {
+  "window": 200
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "a6bf8fa66f4710f031358d6a39356b0a7c80183e",
+ "verdict": {
+  "ann_excess": -0.0466362202574185,
+  "ann_ret": -0.019112762586362853,
+  "deflated_sharpe_p": 0.000190019834862049,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.14620184493774374,
+    0.05461145431200082
+   ],
+   "ann_excess_liquid": -0.08026975532580059,
+   "ann_gross_excess": 0.05971675520991366,
+   "n_trials_at_judgement": 57,
+   "trial_sharpe_var": 0.14981847121281788
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.6201578307915185,
+  "n_days": 2705,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -0.18131519382388084,
+  "subperiods_positive": 1,
+  "turnover": 3.964203088588298
+ }
+}

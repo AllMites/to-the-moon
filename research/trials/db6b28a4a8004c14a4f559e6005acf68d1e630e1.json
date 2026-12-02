@@ -1,0 +1,49 @@
+{
+ "created_at": "2026-12-02T17:07:32+00:00",
+ "end": "2022-12-29",
+ "family": "combo",
+ "idea": null,
+ "name": "combo(macro_tilt_php_usd_252_63+samemonth_3)",
+ "params": {
+  "parts": [
+   "macro_tilt_php_usd_252_63",
+   "samemonth_3"
+  ]
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "db6b28a4a8004c14a4f559e6005acf68d1e630e1",
+ "verdict": {
+  "ann_excess": -0.3132642630816809,
+  "ann_ret": -0.26580603770314115,
+  "deflated_sharpe_p": 1.0416030162831518e-12,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.4061501527290148,
+    -0.2154882529458941
+   ],
+   "ann_excess_liquid": -0.272659293484738,
+   "ann_gross_excess": -0.1135329036131771,
+   "n_trials_at_judgement": 59,
+   "trial_sharpe_var": 0.15724359065142265
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.9569633565411981,
+  "n_days": 2431,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -1.3097793566565548,
+  "subperiods_positive": 0,
+  "turnover": 8.11344528547806
+ }
+}

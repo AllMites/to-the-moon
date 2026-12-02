@@ -298,7 +298,11 @@ def default_paths(repo: Path, fixture: bool) -> tuple[Path, Path, Path]:
         base = repo / "portal" / "fixture"
         return base / "control", base / "trials", base / "ledger"
     data_root = Path(os.environ.get("TTM_DATA_DIR", repo / "data"))
-    return repo / "control", data_root / "trials", repo / "ledger"
+    trials = data_root / "trials"
+    if not any(trials.glob("*.json")):
+        # No local registry (Joseph's copy, the GitHub job): use the committed export.
+        trials = repo / "research" / "trials"
+    return repo / "control", trials, repo / "ledger"
 
 
 def build(out: Path, control_dir: Path, trials_dir: Path, ledger_dir: Path, source: str) -> dict:

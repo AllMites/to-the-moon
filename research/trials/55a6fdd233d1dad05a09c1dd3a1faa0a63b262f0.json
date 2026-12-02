@@ -1,0 +1,49 @@
+{
+ "created_at": "2026-12-02T17:07:37+00:00",
+ "end": "2022-12-29",
+ "family": "combo",
+ "idea": null,
+ "name": "combo(illiq_63+samemonth_3)",
+ "params": {
+  "parts": [
+   "illiq_63",
+   "samemonth_3"
+  ]
+ },
+ "purpose": "research",
+ "spec": {
+  "capital": 500000,
+  "max_adv_frac": 0.05,
+  "max_weight": 0.15,
+  "min_med_value": 1000000,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "top_frac": 0.2
+ },
+ "start": "2011-01-03",
+ "trial_id": "55a6fdd233d1dad05a09c1dd3a1faa0a63b262f0",
+ "verdict": {
+  "ann_excess": -0.38133272402980706,
+  "ann_ret": -0.31537127133953935,
+  "deflated_sharpe_p": 4.095119077886827e-16,
+  "extra": {
+   "ann_excess_ci95": [
+    -0.49459962947181063,
+    -0.27901059806665607
+   ],
+   "ann_excess_liquid": -0.3270051222056756,
+   "ann_gross_excess": -0.16881873450780743,
+   "n_trials_at_judgement": 68,
+   "trial_sharpe_var": 0.17844993149533142
+  },
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "max_drawdown": 0.9752652747357983,
+  "n_days": 2431,
+  "passed": false,
+  "pbo": null,
+  "sharpe": -1.5473723302282054,
+  "subperiods_positive": 0,
+  "turnover": 8.053319095928014
+ }
+}
