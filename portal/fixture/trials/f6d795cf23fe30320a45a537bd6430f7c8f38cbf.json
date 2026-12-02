@@ -1,0 +1,38 @@
+{
+ "trial_id": "f6d795cf23fe30320a45a537bd6430f7c8f38cbf",
+ "family": "momentum",
+ "name": "momentum_126_21_21",
+ "params": {
+  "lookback": 126,
+  "skip": 21,
+  "rebal": 21
+ },
+ "spec": {
+  "top_frac": 0.2,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "min_med_value": 1000000,
+  "max_weight": 0.15,
+  "capital": 500000,
+  "max_adv_frac": 0.05
+ },
+ "start": "2009-08-03",
+ "end": "2022-12-30",
+ "purpose": "research",
+ "idea": "control/ideas/2026-10-20-winners-keep-winning.md",
+ "verdict": {
+  "n_days": 3330,
+  "ann_ret": 0.0839027303182624,
+  "ann_excess": 0.005596897427917899,
+  "sharpe": 0.1670405763778563,
+  "max_drawdown": 0.4161574622931947,
+  "turnover": 9.790601071843518,
+  "deflated_sharpe_p": 0.09805367496917328,
+  "pbo": 0.322,
+  "subperiods_positive": 3,
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "passed": false
+ },
+ "created_at": "2026-11-20T16:25:00Z"
+}

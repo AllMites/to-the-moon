@@ -1,0 +1,37 @@
+{
+ "trial_id": "1387e52d25afa0de9162e3057cb79d871ba251b5",
+ "family": "dividend",
+ "name": "dividend_0.3_10",
+ "params": {
+  "yield_rank": 0.3,
+  "pre_ex_days": 10
+ },
+ "spec": {
+  "top_frac": 0.2,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "min_med_value": 1000000,
+  "max_weight": 0.15,
+  "capital": 500000,
+  "max_adv_frac": 0.05
+ },
+ "start": "2009-08-03",
+ "end": "2022-12-30",
+ "purpose": "research",
+ "idea": "control/ideas/2026-11-08-dividend-before-ex-date.md",
+ "verdict": {
+  "n_days": 3330,
+  "ann_ret": 0.10291787840774597,
+  "ann_excess": 0.05708853226947975,
+  "sharpe": 0.833694303251109,
+  "max_drawdown": 0.2598526313290548,
+  "turnover": 3.3741440190116965,
+  "deflated_sharpe_p": 0.9694473580524274,
+  "pbo": 0.265,
+  "subperiods_positive": 4,
+  "holds_liquid": true,
+  "lookahead_ok": true,
+  "passed": true
+ },
+ "created_at": "2026-11-20T21:33:00Z"
+}

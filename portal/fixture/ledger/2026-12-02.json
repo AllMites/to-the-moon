@@ -1,0 +1,86 @@
+{
+ "day": "2026-12-02",
+ "status": "ok",
+ "prev_hash": "cd360f586bb92ee01433884cfe42d3908154ce4037adf5066115967de4d5ef31",
+ "book": [
+  "72c68b3eebc4a24a6a06dfe9019665552de1269f",
+  "99ad6e48d1139bb73b54748e84a44dca07c76d4d"
+ ],
+ "equity": 0.987689,
+ "bench_equity": 0.96094,
+ "positions": [
+  {
+   "symbol": "ALI",
+   "weight": 0.1384,
+   "shares": 2000
+  },
+  {
+   "symbol": "ICT",
+   "weight": 0.0852,
+   "shares": 290
+  },
+  {
+   "symbol": "GLO",
+   "weight": 0.0826,
+   "shares": 290
+  },
+  {
+   "symbol": "SM",
+   "weight": 0.1261,
+   "shares": 400
+  },
+  {
+   "symbol": "JFC",
+   "weight": 0.122,
+   "shares": 530
+  },
+  {
+   "symbol": "BDO",
+   "weight": 0.1093,
+   "shares": 300
+  },
+  {
+   "symbol": "AC",
+   "weight": 0.0948,
+   "shares": 160
+  },
+  {
+   "symbol": "MONDE",
+   "weight": 0.1314,
+   "shares": 1700
+  },
+  {
+   "symbol": "CNVRG",
+   "weight": 0.0735,
+   "shares": 5800
+  }
+ ],
+ "orders": [
+  {
+   "symbol": "ALI",
+   "side": "buy",
+   "shares": 500,
+   "est_value": 269500.0
+  },
+  {
+   "symbol": "ICT",
+   "side": "sell",
+   "shares": 60,
+   "est_value": 26700.0
+  },
+  {
+   "symbol": "GLO",
+   "side": "buy",
+   "shares": 35,
+   "est_value": 6930.0
+  },
+  {
+   "symbol": "SM",
+   "side": "sell",
+   "shares": 50,
+   "est_value": 4250.0
+  }
+ ],
+ "note": "",
+ "hash": "94c074b253126f617b0e845c7f3bc27fe21219894206a2261589b18600bccbbd"
+}

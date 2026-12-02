@@ -1,0 +1,37 @@
+{
+ "trial_id": "aa7bfbc9b62dab1f7464544d4b93c94acc8bf91b",
+ "family": "calendar",
+ "name": "calendar_payday_3",
+ "params": {
+  "event": "payday",
+  "hold": 3
+ },
+ "spec": {
+  "top_frac": 0.2,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "min_med_value": 1000000,
+  "max_weight": 0.15,
+  "capital": 500000,
+  "max_adv_frac": 0.05
+ },
+ "start": "2009-08-03",
+ "end": "2022-12-30",
+ "purpose": "research",
+ "idea": null,
+ "verdict": {
+  "n_days": 3330,
+  "ann_ret": -0.03977362035072458,
+  "ann_excess": 0.01131973391127511,
+  "sharpe": 0.5230218741155082,
+  "max_drawdown": 0.24201447165726392,
+  "turnover": 13.043185178523025,
+  "deflated_sharpe_p": 0.6845909735592621,
+  "pbo": null,
+  "subperiods_positive": 3,
+  "holds_liquid": true,
+  "lookahead_ok": true,
+  "passed": false
+ },
+ "created_at": "2026-11-20T16:24:00Z"
+}

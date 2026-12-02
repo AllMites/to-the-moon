@@ -1,0 +1,61 @@
+{
+ "day": "2026-10-12",
+ "status": "ok",
+ "prev_hash": "8aa5e916a7c59ee4508a564977208a838f1c9cc188b7206c21a9f34893fa9b6e",
+ "book": [
+  "72c68b3eebc4a24a6a06dfe9019665552de1269f",
+  "99ad6e48d1139bb73b54748e84a44dca07c76d4d"
+ ],
+ "equity": 0.99435,
+ "bench_equity": 0.999929,
+ "positions": [
+  {
+   "symbol": "ALI",
+   "weight": 0.138,
+   "shares": 2000
+  },
+  {
+   "symbol": "ICT",
+   "weight": 0.0869,
+   "shares": 290
+  },
+  {
+   "symbol": "GLO",
+   "weight": 0.0816,
+   "shares": 290
+  },
+  {
+   "symbol": "SM",
+   "weight": 0.1224,
+   "shares": 400
+  },
+  {
+   "symbol": "JFC",
+   "weight": 0.1267,
+   "shares": 530
+  },
+  {
+   "symbol": "BDO",
+   "weight": 0.1039,
+   "shares": 300
+  },
+  {
+   "symbol": "AC",
+   "weight": 0.0989,
+   "shares": 160
+  },
+  {
+   "symbol": "MONDE",
+   "weight": 0.1324,
+   "shares": 1700
+  },
+  {
+   "symbol": "CNVRG",
+   "weight": 0.0742,
+   "shares": 5800
+  }
+ ],
+ "orders": [],
+ "note": "",
+ "hash": "aff63653e4f7b4e2432b328126f2dd7cc8a58c52eacc341b62ae751896e32ef0"
+}
