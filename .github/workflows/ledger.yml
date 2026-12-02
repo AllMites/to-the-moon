@@ -1,0 +1,77 @@
+# Daily PAPER ledger. No real order is placed by anything in this workflow (decision 30).
+# data/ is gitignored, so the price store lives in the Actions cache. A cold cache means a
+# full refetch of about 300 requests at one per second. ttm.data.fetch asks EDGE for each
+# name's whole history on every run (the store merges it), so a warm cache still costs
+# about 300 requests. If PSE EDGE refuses the cloud runner, the fetch step fails loudly,
+# nothing is committed, and the same commands run on Daniel's PC.
+name: ledger
+
+on:
+  schedule:
+    - cron: "0 10 * * 1-5"   # 10:00 UTC = 18:00 Manila, after the PSE close
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ledger
+  cancel-in-progress: false
+
+jobs:
+  ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Week key for the cache
+        id: week
+        run: echo "w=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore data store
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: ttm-data-${{ steps.week.outputs.w }}-${{ github.run_id }}
+          restore-keys: |
+            ttm-data-${{ steps.week.outputs.w }}-
+            ttm-data-
+
+      - name: Fetch prices (merges into the store; any failed name fails the job)
+        run: uv run python -m ttm.data.fetch
+
+      - name: Save data store
+        uses: actions/cache/save@v4
+        with:
+          path: data
+          key: ttm-data-${{ steps.week.outputs.w }}-${{ github.run_id }}
+
+      - name: Benchmark series
+        run: uv run python -m ttm.truth.benchmark
+
+      - name: Corporate actions
+        run: uv run python -m ttm.truth.actions
+
+      - name: Write today's ledger entry
+        run: uv run python -m ttm.research.ledger
+
+      - name: Rebuild the portal
+        run: uv run python -m ttm.portal
+
+      - name: Commit ledger, portal and control file
+        run: |
+          git config user.name "ttm-ledger-bot"
+          git config user.email "ttm-ledger-bot@users.noreply.github.com"
+          git add ledger portal/index.html control/factory.toml
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "ledger: $(date -u +%F)"
+            git push
+          fi
