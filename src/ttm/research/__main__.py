@@ -1,0 +1,25 @@
+"""python -m ttm.research search [--limit N] | report [--out PATH]"""
+from __future__ import annotations
+
+import argparse
+
+from ttm.research import report, search
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m ttm.research")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("search", help="judge the fixed search plan into the registry")
+    s.add_argument("--limit", type=int, default=None, help="only the first N trials")
+    r = sub.add_parser("report", help="write the verdict report with the final trial count")
+    r.add_argument("--out", default=report.DEFAULT_REPORT)
+    a = ap.parse_args(argv)
+    if a.cmd == "search":
+        search.run(limit=a.limit)
+    else:
+        print(f"wrote {report.write_markdown(a.out)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
