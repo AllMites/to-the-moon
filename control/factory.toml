@@ -1,0 +1,26 @@
+# Control file for the research factory (docs/prd-research-factory.md section 6).
+# Edit through your Claude ("pause the ledger"). Every change is a commit.
+# Book changes, opening the sealed data and anything with real money: Daniel approves.
+
+[run]
+paused = false              # true = the daily ledger job writes a "paused" entry and stops
+
+[portfolio]
+capital_php = 500000
+min_med_value = 1000000     # PHP median daily traded value for a name to be tradable
+max_adv_frac = 0.05
+max_weight = 0.15
+rebalance_every = 21        # trading days
+
+[book]
+# Strategies in the paper portfolio. Empty = hold the benchmark (FMETF).
+# Each entry is the trial_id of a PASSED trial, added only after Daniel approves.
+strategies = []
+
+[safety]
+kill = false                # true = stop everything; ledger shows the exit-to-FMETF order list
+max_drawdown = 0.25         # paper book drawdown at which the job sets kill = true
+max_gap_vs_benchmark = 0.15 # trailing 6-month shortfall vs FMETF at which it sets kill = true
+
+[vault]
+opened = false              # set true once, by Daniel, after the freeze review

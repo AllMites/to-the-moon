@@ -29,3 +29,9 @@ Record the rule and the why. Newest last.
 25. **News store is a daily sample** (pre-open GKG slots, rule in docs/news-coverage.md), not the full firehose; news results are labeled as such.
 26. **News cutoff for features is 08:00 UTC on the decision day** (after the PSE close at ~07:00 UTC, before the next open): the slots 00:00 UTC of D and D-1 12:00/18:00 enter. The 12:00 and 18:00 UTC slots of D never do. Orders execute at the next open, so no look-ahead. The paper states this rule, not "pre-open".
 27. **Label mismatch is a stated limit.** The model trains on fee-free excess-return labels; the grade uses labels that include the archetype's own fees. Brier/AUC compare against a slightly different target than the one fitted.
+28. **Track 2 = strategy research factory** (docs/prd-research-factory.md). Paper 1's pipeline, numbers and decisions are not touched by it; new code lives in `src/ttm/truth/` and `src/ttm/research/`.
+29. **Track 2 is judged against FMETF net of costs, not against archetypes.** The index fund is the cheapest real alternative; a strategy counts only if it passes the luck correction for the number of ideas tried.
+30. **No agent places orders, holds broker credentials or moves money.** Output is an order list a person may act on.
+31. **Portal is a static dashboard; controls are `control/` files edited through each person's Claude.** Every control change is a commit. Daniel alone approves book changes.
+32. **The daily paper ledger runs on GitHub Actions** with the data store in the Actions cache; raw PSE data never enters the repo. Daniel's PC is the fallback.
+33. **Data from 2023-01-01 on is sealed for track 2** and locked in code until the search is frozen; it is opened once.
