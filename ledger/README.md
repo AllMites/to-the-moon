@@ -1,0 +1,5 @@
+# The paper ledger
+
+Each file here, named for a trading day (for example `2026-12-04.json`), is one line in a diary the computer writes after the Philippine market closes. It says what the pretend portfolio held that day, how much it is worth compared with where it started (1.0 on the first day), how the index fund did over the same time, and what pretend orders it would place at the next open. Every file also carries a fingerprint of the file before it, so if anyone edits an old day the chain visibly breaks.
+
+Nothing here is a real trade. No money moves and no broker is contacted; it is a practice record to see whether the strategies would have beaten the index fund. Three words you may see: "gap" means the daily job did not run that day, and the file says so instead of hiding it; "paused" means someone switched the job off on purpose, so the portfolio is carried forward with no new orders; "killed" means a safety limit was hit (or someone pulled the switch), so the pretend portfolio sells everything and sits in the index fund.
