@@ -568,7 +568,7 @@ function browserRecheck(out){
       body: vaultOpen ? "Data from 1 Jan 2023 on has been opened. It was the one-time final exam; **it cannot be sealed again**."
         : "Data from 1 Jan 2023 on is locked in code. It is opened **once**, after the search is frozen, as a final exam nobody has peeked at.",
       diagram: h("div", {class: "rows", style: "--vw:8.5em"},
-        barRow("Research years", 1, "2009 to 2022", {cls: "grey"}),
+        barRow("Research years", 1, "2011 to 2022", {cls: "grey"}),
         barRow("Sealed years", 4 / 17.4, vaultOpen ? "opened" : "2023 on, locked")),
       after: vaultOpen ? null : say("Open the sealed data", {daniel: true})}));
 
