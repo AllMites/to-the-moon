@@ -15,6 +15,11 @@ You do only the things a person must do. Claude handles the code and git for you
 
 Daniel handles the rest (Jev waitlist, PSE EDGE terms).
 
+## The research factory (track 2)
+- See it: say "Pull main and open the portal." Claude opens `portal/index.html` in your browser. It is a page on your own computer, nothing to log in to.
+- Change it: say a sentence, for example "Submit an idea: companies that buy back shares go up." The portal shows the exact sentence for each control. Claude edits `control/` on your branch and pushes it; Daniel merges.
+- Some changes need Daniel's yes: putting a strategy into the portfolio, opening the sealed data, anything with real money. Your Claude will not make those changes; it writes Daniel a passbox task instead.
+
 ## End of every session
 Say: "Commit and push my branch." Then message Daniel so he can merge. If the session warns about unsaved or unpushed work, do that first.
 
