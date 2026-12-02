@@ -64,7 +64,7 @@ def test_raising_signal_is_recorded_not_skipped(panel, tmp_path, monkeypatch):
             raise RuntimeError("kaput")
 
     spec = BuildSpec()
-    monkeypatch.setattr(search, "plan", lambda: [(Boom(), spec), (MomentumSignal(), spec)])
+    monkeypatch.setattr(search, "plan", lambda search=1: [(Boom(), spec), (MomentumSignal(), spec)])
     ids = search.run(panel, root=tmp_path)
     assert len(ids) == 1 and registry.count(tmp_path) == 1
     lines = (registry.trials_dir(tmp_path) / search.ERRORS).read_text("utf-8").splitlines()
