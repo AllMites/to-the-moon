@@ -1,0 +1,81 @@
+# UNVERIFIED: PSE price bands with tick size (PHP) and board lot (shares).
+# Written from memory; only the first two bands were seen in a broker page
+# (firstmetrosec.com.ph "Board Lots and Price Fluctuations"). No official PSE table
+# could be fetched. Check against https://www.pse.com.ph (trading rules, board lot table).
+# Each band starts at `min_price` (inclusive) and runs to the next band's min_price.
+# Prices below the first band use the first band.
+
+[[band]]
+min_price = 0.0001
+tick = 0.0001
+lot = 1000000
+
+[[band]]
+min_price = 0.01
+tick = 0.001
+lot = 100000
+
+[[band]]
+min_price = 0.05
+tick = 0.001
+lot = 10000
+
+[[band]]
+min_price = 0.25
+tick = 0.005
+lot = 10000
+
+[[band]]
+min_price = 0.50
+tick = 0.01
+lot = 1000
+
+[[band]]
+min_price = 5.00
+tick = 0.01
+lot = 100
+
+[[band]]
+min_price = 10.00
+tick = 0.02
+lot = 100
+
+[[band]]
+min_price = 20.00
+tick = 0.05
+lot = 100
+
+[[band]]
+min_price = 50.00
+tick = 0.05
+lot = 10
+
+[[band]]
+min_price = 100.00
+tick = 0.10
+lot = 10
+
+[[band]]
+min_price = 200.00
+tick = 0.20
+lot = 10
+
+[[band]]
+min_price = 500.00
+tick = 0.50
+lot = 10
+
+[[band]]
+min_price = 1000.00
+tick = 1.00
+lot = 5
+
+[[band]]
+min_price = 2000.00
+tick = 2.00
+lot = 5
+
+[[band]]
+min_price = 5000.00
+tick = 5.00
+lot = 5
