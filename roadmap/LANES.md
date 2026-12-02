@@ -32,3 +32,40 @@ Human lane: [HUMAN.md](HUMAN.md). Nothing in the build waits on it; fee numbers 
 - [x] M  - [x] G  (wave 2 reviewed and merged, H1, H2 merged)
 - [x] R (merged, awaiting final real run)
 - [x] P2 (draft complete; human markers in paper/TODO.md)
+
+---
+
+# Lanes: Track 2 (strategy research factory)
+
+Tier: **medium**. Spec: [docs/prd-research-factory.md](../docs/prd-research-factory.md). Target branch: `main`. Gate: `gates/run.sh`.
+Contracts (wave 0, frozen): `src/ttm/research/contracts.py`. Panel loader and sealed-data lock: `src/ttm/research/panel.py` (planner only).
+Real data: lanes set `TTM_DATA_DIR=F:/Documents/Repositories/to-the-moon/data` and write only their own files under `data/truth/`, `data/trials/` or `data/raw/<lane>/`.
+
+| Lane | Subject | Files it may edit | Wave | Model / effort | Depends on | Done when |
+|---|---|---|---|---|---|---|
+| X0 | Contracts, panel, control schema | `src/ttm/research/contracts.py`, `panel.py`, `control/**` | 0 | planner, inline | - | panel builds on real data; vault test |
+| T1 | Dividends and corporate actions, total-return series | `src/ttm/truth/actions.py`, `adjust.py`, `tests/truth/test_actions.py`, `docs/truth-actions.md` | 1 | Opus 5.5 medium | X0 | `actions.parquet` real; every >60% break explained or flagged |
+| T2 | Benchmark: FMETF plus pre-2013 proxy | `src/ttm/truth/benchmark.py`, `tests/truth/test_benchmark.py`, `docs/truth-benchmark.md` | 1 | Sonnet | X0 | `benchmark.parquet` real; tracking error of proxy vs FMETF stated |
+| T3 | Spread estimate, board lots, cost model | `src/ttm/truth/liquidity.py`, `costs.py`, `config/pse_lots.toml`, `tests/truth/test_liquidity.py`, `docs/truth-costs.md` | 1 | Sonnet | X0 | `liquidity.parquet` real; cost function tested |
+| C | Court: builder, simulator, statistics, registry | `src/ttm/research/build.py`, `sim.py`, `stats.py`, `court.py`, `registry.py`, `tests/research/test_court*.py`, `docs/court.md` | 1 | Opus 5.5 medium | X0 | noise passes <= 5%; planted edge found; look-ahead caught |
+| PT1 | Portal shell on fixture data | `portal/**`, `tests/portal/**` | 1 | Opus 5.5 medium (art) | X0 | `python -m portal.build` writes six-screen `portal/index.html` |
+| S1 | Price and volume signal families | `src/ttm/research/signals/price.py`, tests | 2 | Sonnet | C | each family passes the truncation test |
+| S2 | Calendar and dividend families | `signals/calendar.py`, `signals/dividend.py`, tests | 2 | Sonnet | C, T1 | same |
+| S3 | Macro and news families | `signals/macro.py`, `signals/news.py`, tests | 2 | Sonnet | C | same |
+| Q | Idea queue and control reader | `src/ttm/research/control.py`, `ideas.py`, tests | 2 | Sonnet | X0 | reads and validates `control/` |
+| SR | Search runner and first sweep | `src/ttm/research/search.py`, `__main__.py`, tests | 3 | Opus 5.5 medium | S1-S3 | sweep logged in `data/trials/` |
+| K | Book: combiner, sizing, order list | `src/ttm/research/book.py`, tests | 3 | Opus 5.5 medium | C | board-lot order list for a capital figure |
+| L | Ledger, hash chain, GitHub Actions job | `src/ttm/research/ledger.py`, `ledger/**`, `.github/workflows/ledger.yml`, tests | 3 | Sonnet | K | one entry written and verified |
+| PT2 | Portal on real outputs | `portal/**` | 3 | Opus 5.5 medium (art) | PT1, C | six screens from real files |
+| V | Verdict report | `docs/factory-verdict-1.md`, `src/ttm/research/report.py` | 4 | Sonnet | SR | table per family, honest |
+| I | Idea rounds (agents propose, court scores) | `control/ideas/**`, `signals/ideas_*.py` | 4 | Opus 5.5 medium | SR | 2 rounds logged |
+
+Review (medium): one Opus medium reviewer per wave. Wave 1 review must cover leaks in T1 and C. Portal gets a visual check in wave 3 only.
+Human lane: passbox. Nothing here waits on it.
+
+## Status (track 2)
+- [x] X0
+- [ ] T1  - [ ] T2  - [ ] T3  - [ ] C  - [ ] PT1
+- [ ] S1  - [ ] S2  - [ ] S3  - [ ] Q
+- [ ] SR  - [ ] K  - [ ] L  - [ ] PT2
+- [ ] V  - [ ] I
