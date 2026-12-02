@@ -19,20 +19,20 @@ import polars as pl
 from ttm.data import store
 from ttm.research.contracts import (
     BENCHMARK,
-    LIQUIDITY,
     RESEARCH_START,
     TRUTH_DIR,
     VAULT_START,
     Panel,
     VaultSealed,
 )
+from ttm.truth import liquidity
 
 log = logging.getLogger("ttm.research")
 
 CONTROL = Path(__file__).resolve().parents[3] / "control" / "factory.toml"
 MED_WINDOW, MED_MIN = 126, 60
 STALE_DAYS = 20            # no bar for this many trading days = not listed
-DEFAULT_SPREAD = 0.02      # used until truth/liquidity.parquet exists
+DEFAULT_SPREAD = 0.02      # before a name's first bar
 BENCH_FLOOR = 1_000_000    # fallback benchmark: equal weight of names above this
 
 
@@ -96,20 +96,13 @@ def build_panel(start: date = RESEARCH_START, end: date | None = None, *,
     ret = _pct(_ffill(close))
     oret = _pct(_ffill(open_))
 
-    spread = np.full(shape, DEFAULT_SPREAD)
-    lot = np.ones(shape)
-    liq = r / TRUTH_DIR / LIQUIDITY
-    if liq.exists():
-        ldf = pl.read_parquet(liq).filter(pl.col("day").is_between(start, end)
-                                          & pl.col("symbol").is_in(symbols))
-        ld = np.searchsorted(np.array(days), ldf["day"].to_numpy())
-        ls = np.searchsorted(np.array(symbols), ldf["symbol"].to_numpy())
-        keep = np.array([d in set(days) for d in ldf["day"].to_list()], dtype=bool)
-        for name, target in (("spread", spread), ("board_lot", lot)):
-            m = np.full(shape, np.nan)
-            m[ld[keep], ls[keep]] = ldf[name].to_numpy()[keep]
-            m = _ffill(m)
-            np.copyto(target, m, where=~np.isnan(m))
+    # Spread and board lot from raw prices (lane T3), data <= t; carried over no-bar days.
+    high = _wide(df, "high", di, si, shape)
+    low = _wide(df, "low", di, si, shape)
+    spread = _ffill(liquidity.spread_estimate(high, low, close))
+    spread = np.where(np.isnan(spread), DEFAULT_SPREAD, spread)
+    lot = _ffill(liquidity.board_lot(close))
+    lot = np.where(np.isnan(lot), 1.0, lot)
 
     bench = r / TRUTH_DIR / BENCHMARK
     if bench.exists():

@@ -26,7 +26,7 @@ def test_panel_shapes_and_truncation(root):
     long_cut = p.upto(k)
     assert long_cut.days == short.days
     cols = [p.symbols.index(s) for s in short.symbols]
-    for name in ("close", "ret", "oret", "med_value"):
+    for name in ("close", "ret", "oret", "med_value", "spread", "board_lot"):
         np.testing.assert_allclose(getattr(long_cut, name)[:, cols], getattr(short, name),
                                    equal_nan=True)
     np.testing.assert_array_equal(long_cut.listed[:, cols], short.listed)
