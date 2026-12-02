@@ -1,0 +1,61 @@
+{
+ "day": "2026-10-30",
+ "status": "gap",
+ "prev_hash": "c83d428ff43cf6118ed262e7ef83d51d51d1382c2aa45e54629d403dd7038425",
+ "book": [
+  "72c68b3eebc4a24a6a06dfe9019665552de1269f",
+  "99ad6e48d1139bb73b54748e84a44dca07c76d4d"
+ ],
+ "equity": 0.964265,
+ "bench_equity": 0.971458,
+ "positions": [
+  {
+   "symbol": "ALI",
+   "weight": 0.1393,
+   "shares": 2000
+  },
+  {
+   "symbol": "ICT",
+   "weight": 0.0825,
+   "shares": 290
+  },
+  {
+   "symbol": "GLO",
+   "weight": 0.0798,
+   "shares": 290
+  },
+  {
+   "symbol": "SM",
+   "weight": 0.1213,
+   "shares": 400
+  },
+  {
+   "symbol": "JFC",
+   "weight": 0.1268,
+   "shares": 530
+  },
+  {
+   "symbol": "BDO",
+   "weight": 0.1071,
+   "shares": 300
+  },
+  {
+   "symbol": "AC",
+   "weight": 0.0989,
+   "shares": 160
+  },
+  {
+   "symbol": "MONDE",
+   "weight": 0.1291,
+   "shares": 1700
+  },
+  {
+   "symbol": "CNVRG",
+   "weight": 0.0785,
+   "shares": 5800
+  }
+ ],
+ "orders": [],
+ "note": "Run missed (data source timed out). Backfilled the next day.",
+ "hash": "d0046939114292eb0c73bb2350a27bff510a2f1c0b110d5f92b1e6669ec07409"
+}

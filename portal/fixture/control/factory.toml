@@ -1,0 +1,22 @@
+# Fixture control file (same shape as control/factory.toml). Not real.
+
+[run]
+paused = false
+
+[portfolio]
+capital_php = 500000
+min_med_value = 1000000
+max_adv_frac = 0.05
+max_weight = 0.15
+rebalance_every = 21
+
+[book]
+strategies = ["72c68b3eebc4a24a6a06dfe9019665552de1269f", "99ad6e48d1139bb73b54748e84a44dca07c76d4d"]
+
+[safety]
+kill = false
+max_drawdown = 0.25
+max_gap_vs_benchmark = 0.15
+
+[vault]
+opened = false

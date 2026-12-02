@@ -1,0 +1,37 @@
+{
+ "trial_id": "36acf5ba6199aa70a58f893ff34a14e3a190267f",
+ "family": "high_52w",
+ "name": "high_52w_0.95_63",
+ "params": {
+  "near": 0.95,
+  "rebal": 63
+ },
+ "spec": {
+  "top_frac": 0.2,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "min_med_value": 1000000,
+  "max_weight": 0.15,
+  "capital": 500000,
+  "max_adv_frac": 0.05
+ },
+ "start": "2009-08-03",
+ "end": "2022-12-30",
+ "purpose": "research",
+ "idea": null,
+ "verdict": {
+  "n_days": 3330,
+  "ann_ret": -0.03800500473084744,
+  "ann_excess": 0.0096426364260698,
+  "sharpe": 0.20615404081237898,
+  "max_drawdown": 0.26630977377282244,
+  "turnover": 7.171888300730539,
+  "deflated_sharpe_p": 0.8818321274062949,
+  "pbo": 0.189,
+  "subperiods_positive": 0,
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "passed": false
+ },
+ "created_at": "2026-11-11T20:31:00Z"
+}

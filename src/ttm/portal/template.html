@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research Factory Portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter:wght@400;600;800;900&display=swap">
+<style>
+:root{
+  --ground:#0b0b0c; --card:#161618; --card2:#1d1d20; --line:#2a2a2e; --grid:rgba(255,255,255,.035);
+  --grid-major:rgba(255,255,255,.07); --ink:#f1efe8; --mute:#9a9893; --faint:#5d5c59;
+  --acc:#c8ff3d; --acc-fill:#c8ff3d; --on-acc:#0b0b0c; --bad:#ff4d3d; --shadow:rgba(0,0,0,.55);
+  --grain:.09; --serif:"Instrument Serif","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --ground:#f4f2ec; --card:#fbfaf6; --card2:#efede6; --line:#d9d6cc; --grid:rgba(0,0,0,.04);
+    --grid-major:rgba(0,0,0,.075); --ink:#151515; --mute:#5f5d57; --faint:#a19e95;
+    --acc:#4e7a00; --acc-fill:#9fd31f; --on-acc:#0b0b0c; --bad:#c8281a; --shadow:rgba(40,35,20,.18);
+    --grain:.05; color-scheme:light;
+  }
+}
+:root[data-theme="light"]{
+  --ground:#f4f2ec; --card:#fbfaf6; --card2:#efede6; --line:#d9d6cc; --grid:rgba(0,0,0,.04);
+  --grid-major:rgba(0,0,0,.075); --ink:#151515; --mute:#5f5d57; --faint:#a19e95;
+  --acc:#4e7a00; --acc-fill:#9fd31f; --on-acc:#0b0b0c; --bad:#c8281a; --shadow:rgba(40,35,20,.18);
+  --grain:.05; color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.5 var(--sans);
+  font-variant-numeric:tabular-nums;overflow-x:hidden;min-height:100vh}
+/* texture: 60 px grid with majors every 300, grain, sideways mottle, vignette */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(var(--grid-major) 1px,transparent 1px),linear-gradient(90deg,var(--grid-major) 1px,transparent 1px),
+    linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:300px 300px,300px 300px,60px 60px,60px 60px;background-position:-1px -1px}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:var(--grain);
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.4 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='300'><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='.004 .03' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .7 0'/></filter><rect width='100%' height='100%' filter='url(%23m)'/></svg>");
+  mix-blend-mode:overlay}
+.vignette{position:fixed;inset:0;pointer-events:none;z-index:0;box-shadow:inset 0 0 160px 40px var(--shadow)}
+.crop{position:fixed;width:18px;height:18px;pointer-events:none;z-index:1;border-color:var(--faint);border-style:solid;border-width:0}
+.crop.tl{top:12px;left:12px;border-top-width:1px;border-left-width:1px}
+.crop.tr{top:12px;right:12px;border-top-width:1px;border-right-width:1px}
+.crop.bl{bottom:12px;left:12px;border-bottom-width:1px;border-left-width:1px}
+.crop.br{bottom:12px;right:12px;border-bottom-width:1px;border-right-width:1px}
+.ruler{position:fixed;top:0;bottom:0;left:0;width:8px;pointer-events:none;z-index:1;opacity:.6;
+  background:repeating-linear-gradient(to bottom,var(--faint) 0 1px,transparent 1px 60px) left/8px 100% no-repeat,
+    repeating-linear-gradient(to bottom,var(--faint) 0 1px,transparent 1px 12px) left/4px 100% no-repeat}
+.wrap{position:relative;z-index:2;max-width:1320px;margin:0 auto;padding:0 60px}
+@media (max-width:760px){.wrap{padding:0 16px}.ruler{display:none}.crop{display:none}}
+
+/* header */
+header.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:30px 0 18px}
+.mark{font:900 15px/1 var(--sans);letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+.mark b{color:var(--acc)}
+.mark .br{color:var(--mute);font-weight:400}
+.top .spacer{flex:1}
+.top .built{color:var(--mute);font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);
+  padding:3px 10px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.chip .dot{width:8px;height:8px;background:var(--faint)}
+.chip.on .dot{background:var(--acc-fill)}
+.chip.bad{border-color:var(--bad);color:var(--bad)} .chip.bad .dot{background:var(--bad)}
+.practice{border:1px dashed var(--faint);color:var(--mute);padding:8px 14px;font-size:13.5px;margin:0 0 18px}
+.practice b{color:var(--ink)}
+
+/* tabs */
+nav.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:0;border:1px solid var(--line);background:var(--card);margin-bottom:30px}
+nav.tabs button{all:unset;cursor:pointer;padding:12px 14px;border-right:1px solid var(--line);display:flex;gap:10px;align-items:baseline}
+nav.tabs button:last-child{border-right:0}
+nav.tabs .n{font:italic 15px var(--serif);color:var(--faint)}
+nav.tabs .l{font:800 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+nav.tabs button:hover .l{color:var(--ink)}
+nav.tabs button[aria-selected="true"]{background:var(--acc-fill)}
+nav.tabs button[aria-selected="true"] .l,nav.tabs button[aria-selected="true"] .n{color:var(--on-acc)}
+nav.tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:-4px}
+@media (max-width:760px){
+  nav.tabs{grid-template-columns:repeat(3,1fr)}
+  nav.tabs button{padding:10px;border-bottom:1px solid var(--line);justify-content:center}
+  nav.tabs button:nth-child(3n){border-right:0}
+  nav.tabs button:nth-child(n+4){border-bottom:0}
+  nav.tabs .n{display:none}
+}
+
+/* screen header (Kallaway bands) */
+.screen{display:none} .screen.show{display:block}
+.head{margin:0 0 30px;max-width:900px}
+.t1{font:italic 400 clamp(26px,3.2vw,38px)/1.05 var(--serif);color:var(--acc);margin:0;min-height:1.05em}
+.t2{font:900 clamp(30px,5vw,60px)/1 var(--sans);text-transform:uppercase;letter-spacing:-.015em;margin:2px 0 14px}
+.t2 em,.ct2 em{font-style:normal;color:var(--acc)}
+.lede{font-size:17px;max-width:62ch;margin:0;color:var(--ink)}
+.lede b,.body b{color:var(--acc);font-weight:700}
+
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:30px;margin-bottom:30px}
+.card{position:relative;grid-column:span 6;background:var(--card);border:1px solid var(--line);
+  padding:26px 26px 22px;box-shadow:4px 4px 0 var(--shadow);min-width:0}
+.card.w12{grid-column:span 12}.card.w8{grid-column:span 8}.card.w4{grid-column:span 4}.card.w7{grid-column:span 7}.card.w5{grid-column:span 5}
+@media (max-width:1000px){.card,.card.w4,.card.w5,.card.w7,.card.w8{grid-column:span 12}}
+@media (max-width:760px){.grid{gap:18px}.card{padding:20px 16px 18px}}
+.card::before,.card::after{content:"";position:absolute;width:10px;height:10px;border:0 solid var(--faint)}
+.card::before{top:6px;left:6px;border-top-width:1px;border-left-width:1px}
+.card::after{bottom:6px;right:6px;border-bottom-width:1px;border-right-width:1px}
+.fig{position:absolute;top:8px;right:14px;font:italic 13px var(--serif);color:var(--faint)}
+.ct1{font:italic 22px/1.1 var(--serif);color:var(--acc);margin:0}
+.ct2{font:900 21px/1.1 var(--sans);text-transform:uppercase;letter-spacing:-.005em;margin:2px 0 10px}
+.body{color:var(--ink);margin:0 0 16px;max-width:62ch}
+.body p{margin:0 0 8px}
+.gloss{color:var(--mute);font-size:13px}
+.idea .body p:first-child{font-weight:700}
+.srow{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-weight:700;font-size:15px}
+.srow .k{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.empty{border:1px dashed var(--faint);padding:16px;color:var(--mute)}
+.empty b{color:var(--ink)}
+
+/* rows and bars */
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:var(--kw,minmax(56px,130px)) minmax(40px,1fr) var(--vw,6.5em);gap:12px;align-items:center;font-size:14px}
+.row .k{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .v{text-align:right;white-space:nowrap}
+.bar{position:relative;height:14px;background:var(--card2);border:1px solid var(--line)}
+.bar i{position:absolute;top:0;bottom:0;left:0;background:var(--acc-fill)}
+.bar i.grey{background:var(--faint)} .bar i.bad{background:var(--bad)}
+.bar .lim{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--mute);margin:12px 0 0}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.legend i{width:12px;height:8px;background:var(--faint);display:inline-block}
+.legend i.a{background:var(--acc-fill)} .legend i.lim{width:2px;height:12px;background:var(--ink)}
+.legend i.bad{background:var(--bad)} .legend i.o{background:transparent;border:1px solid var(--faint)}
+.legend i.line{height:2px;background:var(--mute)} .legend i.line.a{background:var(--acc)}
+.dots{display:flex;flex-wrap:wrap;gap:4px}
+.dots i{width:11px;height:11px;background:var(--faint);display:block}
+.dots i.a{background:var(--acc-fill)} .dots i.bad{background:var(--bad)} .dots i.o{background:transparent;border:1px solid var(--faint)}
+.stack{display:flex;height:22px;border:1px solid var(--line);background:var(--card2)}
+.stack i{display:block;height:100%;border-right:2px solid var(--card)}
+.stack i:last-child{border-right:0}
+
+/* say-this-to-your-Claude */
+.say{margin-top:16px;border:1px solid var(--line);background:var(--card2);padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.say .who{font:italic 14px var(--serif);color:var(--mute);flex-basis:100%}
+.say q{flex:1 1 220px;font-weight:600;quotes:"\201C" "\201D"}
+.say q i{font-weight:400;color:var(--mute)}
+.say button{all:unset;cursor:pointer;font:800 11.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;
+  border:1px solid var(--ink);padding:5px 10px}
+.say button:hover{background:var(--ink);color:var(--ground)}
+.say button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.say .dan{font:800 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--on-acc);background:var(--acc-fill);padding:3px 7px}
+.says{display:flex;flex-direction:column;gap:0}
+.says .say{margin-top:10px}
+
+/* tables as rows */
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{text-align:left;font:800 11px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--mute);padding:6px 8px;border-bottom:1px solid var(--line)}
+.tbl td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl td.r,.tbl th.r{text-align:right}
+.tbl .note{color:var(--mute);font-size:12.5px}
+.scroll{overflow-x:auto;max-width:100%}
+.hash{font:12px var(--mono);color:var(--mute)}
+.pos{color:var(--acc)} .neg{color:var(--ink)}
+@media (max-width:760px){.tbl .hide-s{display:none}.tbl td,.tbl th{padding:6px 5px}}
+.side{display:inline-block;min-width:38px;text-align:center;font:800 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border:1px solid var(--ink)}
+.side.buy{background:var(--acc-fill);color:var(--on-acc);border-color:var(--acc-fill)}
+.st{font:800 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border:1px solid var(--line);color:var(--mute)}
+.st.ok{color:var(--acc);border-color:var(--acc)} .st.killed{color:var(--bad);border-color:var(--bad)}
+
+/* charts */
+svg.chart{width:100%;height:auto;display:block;overflow:visible}
+svg.chart text{font:12px var(--sans);fill:var(--mute)}
+svg.chart .axis{stroke:var(--line);stroke-width:1}
+svg.chart .bench{stroke:var(--mute);stroke-width:1.6;fill:none;stroke-dasharray:5 4}
+svg.chart .book{stroke:var(--acc);stroke-width:2.4;fill:none}
+svg.chart .zero{stroke:var(--faint);stroke-width:1}
+svg.chart .mark{fill:var(--faint)}
+
+/* ideas */
+.pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border:1px solid var(--line)}
+.pipe>div{padding:12px;border-right:1px solid var(--line);min-width:0}
+.pipe>div:last-child{border-right:0}
+.pipe .lab{font:800 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
+.pipe .on .lab{color:var(--acc)}
+@media (max-width:560px){.pipe{grid-template-columns:repeat(3,1fr)}.pipe>div:nth-child(3){border-right:0}.pipe>div:nth-child(-n+3){border-bottom:1px solid var(--line)}}
+dl.terms{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:8px 18px;margin:0;font-size:14px}
+dl.terms dt{font-weight:700} dl.terms dd{margin:0;color:var(--mute)}
+@media (max-width:560px){dl.terms{grid-template-columns:1fr}dl.terms dd{margin-bottom:6px}}
+
+footer{position:relative;z-index:2;color:var(--mute);font-size:13px;padding:30px 0 60px}
+footer p{margin:0 0 4px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--ground);
+  padding:8px 14px;font-weight:700;font-size:13px;z-index:10;display:none}
+.toast.show{display:block}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div class="vignette" aria-hidden="true"></div>
+<div class="ruler" aria-hidden="true"></div>
+<i class="crop tl" aria-hidden="true"></i><i class="crop tr" aria-hidden="true"></i>
+<i class="crop bl" aria-hidden="true"></i><i class="crop br" aria-hidden="true"></i>
+<div class="wrap">
+  <header class="top">
+    <div class="mark"><span class="br">[</span><b>ttm</b><span class="br">]</span> research factory</div>
+    <span id="state-chips" style="display:flex;gap:8px;flex-wrap:wrap"></span>
+    <span class="spacer"></span>
+    <span class="built" id="built"></span>
+  </header>
+  <div id="practice"></div>
+  <nav class="tabs" role="tablist" aria-label="Screens">
+    <button role="tab" id="tab-today" aria-controls="today" data-s="today"><span class="n">01</span><span class="l">Today</span></button>
+    <button role="tab" id="tab-ledger" aria-controls="ledger" data-s="ledger"><span class="n">02</span><span class="l">Ledger</span></button>
+    <button role="tab" id="tab-research" aria-controls="research" data-s="research"><span class="n">03</span><span class="l">Research</span></button>
+    <button role="tab" id="tab-ideas" aria-controls="ideas" data-s="ideas"><span class="n">04</span><span class="l">Ideas</span></button>
+    <button role="tab" id="tab-book" aria-controls="book" data-s="book"><span class="n">05</span><span class="l">Book</span></button>
+    <button role="tab" id="tab-safety" aria-controls="safety" data-s="safety"><span class="n">06</span><span class="l">Safety</span></button>
+  </nav>
+  <main>
+    <section class="screen" id="today" role="tabpanel" aria-labelledby="tab-today"></section>
+    <section class="screen" id="ledger" role="tabpanel" aria-labelledby="tab-ledger"></section>
+    <section class="screen" id="research" role="tabpanel" aria-labelledby="tab-research"></section>
+    <section class="screen" id="ideas" role="tabpanel" aria-labelledby="tab-ideas"></section>
+    <section class="screen" id="book" role="tabpanel" aria-labelledby="tab-book"></section>
+    <section class="screen" id="safety" role="tabpanel" aria-labelledby="tab-safety"></section>
+  </main>
+  <footer>
+    <p id="summary">__SUMMARY__</p>
+    <p>This page is read only. To change anything, tell your Claude the sentence shown next to it; Claude edits <span class="hash">control/</span> and commits it under your name. Prices are never shown here: only weights, share counts, returns and verdicts.</p>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><div class="wrap" style="position:relative;z-index:2"><p>This page needs JavaScript to draw its screens. Summary: __SUMMARY__</p></div></noscript>
+<script>window.PORTAL = /*__DATA__*/null;</script>
+<script>
+(function(){
+"use strict";
+var D = window.PORTAL || {};
+var REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+var F = D.factory || null;
+var L = D.ledger || [];
+var T = D.trials || [];
+var IDEAS = D.ideas || [];
+var SVGNS = "http://www.w3.org/2000/svg";
+var figN = 0;
+
+/* ---------- small helpers ---------- */
+function h(tag, attrs){
+  var el = document.createElement(tag);
+  if (attrs) for (var k in attrs){
+    var v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "html") el.innerHTML = v;
+    else if (k === "text") el.textContent = v;
+    else if (k === "style") el.setAttribute("style", v);
+    else el.setAttribute(k, v);
+  }
+  for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+  return el;
+}
+function add(el, c){
+  if (c == null || c === false) return;
+  if (Array.isArray(c)) { c.forEach(function(x){ add(el, x); }); return; }
+  el.appendChild(typeof c === "object" ? c : document.createTextNode(String(c)));
+}
+function s(tag, attrs){
+  var el = document.createElementNS(SVGNS, tag);
+  for (var k in attrs) el.setAttribute(k, attrs[k]);
+  for (var i = 2; i < arguments.length; i++){
+    var c = arguments[i]; if (c == null) continue;
+    el.appendChild(typeof c === "object" ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+function esc(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+/* "**word**" marks the one accent phrase */
+function acc(t){ return esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"); }
+function accEm(t){ return esc(t).replace(/\*\*(.+?)\*\*/g, "<em>$1</em>"); }
+function num(x){ return typeof x === "number" && isFinite(x); }
+function pct(x, d){ return num(x) ? (x * 100).toFixed(d == null ? 1 : d) + "%" : "n/a"; }
+function spct(x, d){ return num(x) ? (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(d == null ? 1 : d) + "%" : "n/a"; }
+function spts(x){ return num(x) ? (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1) + " pts" : "n/a"; }
+var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+var DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+function dt(iso, withDow){
+  if (!iso) return "?";
+  var p = String(iso).split("-"); if (p.length < 3) return iso;
+  var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+  return (withDow ? DOW[d.getUTCDay()] + " " : "") + d.getUTCDate() + " " + MON[d.getUTCMonth()] + (withDow ? "" : " " + d.getUTCFullYear());
+}
+function cap(t){ t = String(t || ""); return t.charAt(0).toUpperCase() + t.slice(1); }
+function fam(f){ return String(f || "?").replace(/_/g, " "); }
+function short(id){ return String(id || "").slice(0, 8); }
+function byId(id){ for (var i = 0; i < T.length; i++) if (T[i].id === id) return T[i]; return null; }
+
+/* card in three bands: title (serif line + caps line), body, one diagram */
+function card(o){
+  figN++;
+  var c = h("article", {class: "card " + (o.w || "")});
+  add(c, h("span", {class: "fig", "aria-hidden": "true", text: "fig. " + (figN < 10 ? "0" : "") + figN}));
+  if (o.t1) add(c, h("p", {class: "ct1 type", text: o.t1}));
+  if (o.t2) add(c, h("h3", {class: "ct2", html: accEm(o.t2)}));
+  if (o.body) add(c, h("div", {class: "body", html: [].concat(o.body).map(function(p){ return "<p>" + acc(p) + "</p>"; }).join("")}));
+  add(c, o.diagram);
+  add(c, o.after);
+  return c;
+}
+function empty(strong, rest){ return h("div", {class: "empty", html: "<b>" + esc(strong) + "</b> " + esc(rest)}); }
+
+/* the sentence a person says to their Claude, with a copy button */
+function say(sentence, opts){
+  opts = opts || {};
+  var shown = esc(sentence).replace(/&lt;(.+?)&gt;/g, "<i>&lt;$1&gt;</i>");
+  var btn = h("button", {type: "button", "aria-label": "Copy the sentence: " + sentence, text: "Copy"});
+  btn.addEventListener("click", function(){ copy(sentence); });
+  return h("div", {class: "say"},
+    h("span", {class: "who", text: opts.who || "Tell your Claude:"}),
+    h("q", {html: shown}),
+    opts.daniel ? h("span", {class: "dan", title: "Daniel approves this change", text: "Needs Daniel"}) : null,
+    btn);
+}
+function copy(t){
+  function done(){ toast("Copied. Paste it to your Claude."); }
+  function fallback(){
+    var ta = h("textarea", {style: "position:fixed;left:-9999px"}); ta.value = t;
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) { toast("Select the sentence and copy it by hand."); }
+    ta.remove();
+  }
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, fallback);
+  else fallback();
+}
+var toastT;
+function toast(m){ var el = document.getElementById("toast"); el.textContent = m; el.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(function(){ el.classList.remove("show"); }, 1800); }
+
+function screenHead(id, t1, t2, lede){
+  var sec = document.getElementById(id);
+  add(sec, h("div", {class: "head"},
+    h("p", {class: "t1 type", text: t1}),
+    h("h2", {class: "t2", html: accEm(t2)}),
+    lede ? h("p", {class: "lede", html: acc(lede)}) : null));
+  var g = h("div", {class: "grid"}); add(sec, g); return g;
+}
+function barRow(k, frac, val, opts){
+  opts = opts || {};
+  var b = h("div", {class: "bar", role: "img", "aria-label": k + ": " + val});
+  add(b, h("i", {class: opts.cls || "", style: "width:" + Math.max(0, Math.min(1, frac)) * 100 + "%"}));
+  if (num(opts.lim)) add(b, h("span", {class: "lim", style: "left:calc(" + Math.min(1, opts.lim) * 100 + "% - 1px)"}));
+  return h("div", {class: "row"}, h("span", {class: "k", title: k, text: k}), b, h("span", {class: "v dec", text: val}));
+}
+function legend(items){ return h("div", {class: "legend"}, items.map(function(x){ return h("span", null, h("i", {class: x[0]}), x[1]); })); }
+
+/* line chart: book vs index fund, as % return since start */
+function equityChart(entries, height){
+  var W = 720, H = height || 260, pl = 46, pr = 14, pt = 12, pb = 28;
+  var book = entries.map(function(e){ return num(e.equity) ? e.equity - 1 : null; });
+  var bench = entries.map(function(e){ return num(e.bench_equity) ? e.bench_equity - 1 : null; });
+  var all = book.concat(bench).filter(num); all.push(0);
+  var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+  var pad = (hi - lo) * .12 || .01; lo -= pad; hi += pad;
+  var n = entries.length;
+  function X(i){ return pl + (n < 2 ? 0 : i / (n - 1)) * (W - pl - pr); }
+  function Y(v){ return pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb); }
+  function path(arr){ var d = "", pen = false;
+    arr.forEach(function(v, i){ if (!num(v)) { pen = false; return; } d += (pen ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); pen = true; });
+    return d; }
+  var svg = s("svg", {class: "chart", viewBox: "0 0 " + W + " " + H, role: "img",
+    "aria-label": "Return since start: paper book " + spct(book[n - 1]) + ", index fund " + spct(bench[n - 1])});
+  var step = niceStep((hi - lo) / 4);
+  for (var v = Math.ceil(lo / step) * step; v <= hi; v += step){
+    svg.appendChild(s("line", {class: Math.abs(v) < 1e-9 ? "zero" : "axis", x1: pl, x2: W - pr, y1: Y(v), y2: Y(v), "stroke-dasharray": Math.abs(v) < 1e-9 ? "" : "2 4"}));
+    svg.appendChild(s("text", {x: pl - 8, y: Y(v) + 4, "text-anchor": "end"}, spct(v, step < .01 ? 1 : 0)));
+  }
+  entries.forEach(function(e, i){ if (e.status !== "ok") svg.appendChild(s("rect", {class: "mark", x: X(i) - 2, y: H - pb + 4, width: 4, height: 6})); });
+  svg.appendChild(s("path", {class: "bench", d: path(bench)}));
+  svg.appendChild(s("path", {class: "book", d: path(book)}));
+  if (n){
+    svg.appendChild(s("text", {x: pl, y: H - 4}, dt(entries[0].day)));
+    svg.appendChild(s("text", {x: W - pr, y: H - 4, "text-anchor": "end"}, dt(entries[n - 1].day)));
+  }
+  return svg;
+}
+function niceStep(raw){ var p = Math.pow(10, Math.floor(Math.log10(raw || .01))); var m = raw / p;
+  return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
+
+/* ---------- derived ---------- */
+var last = L.length ? L[L.length - 1] : null;
+var paused = !!(F && F.run && F.run.paused);
+var killed = !!((F && F.safety && F.safety.kill) || (last && last.status === "killed"));
+var vaultOpen = !!(F && F.vault && F.vault.opened);
+var chain = D.chain || {ok: true, n: 0, per_day: []};
+var passed = T.filter(function(t){ return t.passed; });
+
+/* header chips */
+(function(){
+  var box = document.getElementById("state-chips");
+  function chip(on, label, bad){ return h("span", {class: "chip" + (bad ? " bad" : on ? " on" : "")}, h("i", {class: "dot"}), label); }
+  if (!F) add(box, chip(false, "No control file"));
+  else {
+    add(box, killed ? chip(false, "Stopped (kill switch)", true) : chip(!paused, paused ? "Daily run paused" : "Daily run on"));
+  }
+  if (L.length) add(box, chain.ok ? chip(true, "Record intact") : chip(false, "Record broken", true));
+  document.getElementById("built").textContent = "Built " + (D.built_at || "?");
+  if (D.source === "fixture") add(document.getElementById("practice"), h("div", {class: "practice", html:
+    "<b>Practice data.</b> Everything on this page is made up so the screens can be built before the real results exist."}));
+})();
+
+/* ---------- 01 Today ---------- */
+(function(){
+  var r = last ? last.equity - 1 : null, rb = last ? last.bench_equity - 1 : null;
+  var ahead = num(r) && num(rb) ? r - rb : null;
+  var lede = last
+    ? "Last entry " + dt(last.day, true) + ". Since " + dt(L[0].day) + " the paper book is " + spct(r) + " and the index fund is " + spct(rb) + ": **" + (ahead >= 0 ? spts(ahead).slice(1) + " ahead" : spts(-ahead).slice(1) + " behind") + "**."
+    : "Nothing has run yet. The first ledger day appears here **after the first daily run**.";
+  var g = screenHead("today", "what it holds, and", "what it trades **tomorrow**", lede);
+
+  var stateBody, stateSay;
+  if (!F) { stateBody = "No control file found, so the page cannot tell whether the daily run is on."; }
+  else if (killed) { stateBody = "The kill switch is on. **Everything is stopped**; see Safety for the exit order list."; stateSay = say("Turn the kill switch off and resume the daily run"); }
+  else if (paused) { stateBody = "The daily run is **paused**. Each trading day gets a \"paused\" entry and no trades."; stateSay = say("Resume the daily run"); }
+  else { stateBody = "The daily run is **on**. After each PSE close it writes one ledger day and the trades for the next open."; stateSay = say("Pause the daily run"); }
+  var st = h("div", {class: "rows"},
+    h("div", {class: "row"}, h("span", {class: "k", text: "Daily run"}), h("span", null, h("span", {class: "st" + (!paused && !killed ? " ok" : killed ? " killed" : ""), text: killed ? "stopped" : paused ? "paused" : "on"})), h("span")),
+    h("div", {class: "row"}, h("span", {class: "k", text: "Last day"}), h("span", {text: last ? dt(last.day, true) + ", " + last.status : "none yet"}), h("span")),
+    h("div", {class: "row"}, h("span", {class: "k", text: "Record"}), h("span", {text: L.length ? (chain.ok ? "intact, " + chain.n + " days" : "broken at " + dt(chain.broken_at)) : "empty"}), h("span")));
+  add(g, card({w: "w5", t1: "is it running?", t2: killed ? "**Stopped**" : paused ? "**Paused**" : "Running", body: stateBody, diagram: st, after: stateSay}));
+
+  if (!last) {
+    add(g, card({w: "w7", t1: "ahead of the index fund?", t2: "No days **yet**", diagram: empty("Empty ledger.", "When the daily job runs, this card compares the paper book with FMETF, the index fund you could buy instead.")}));
+    return;
+  }
+  var mx = Math.max(Math.abs(r), Math.abs(rb), .001);
+  var cmp = h("div", null,
+    h("div", {class: "rows"},
+      barRow("Paper book", Math.abs(r) / mx, spct(r), {cls: r < 0 ? "grey" : ""}),
+      barRow("Index fund", Math.abs(rb) / mx, spct(rb), {cls: "grey"})),
+    h("div", {style: "margin-top:16px"}, equityChart(L, 170)),
+    legend([["line a", "Paper book"], ["line", "Index fund (FMETF)"]]),
+    h("p", {class: "gloss", text: "Return since the first ledger day, after fees and estimated trading costs. Bar length is the size of the gain or loss."}));
+  add(g, card({w: "w7", t1: "ahead of the index fund?", t2: ahead >= 0 ? "**Ahead** by " + spts(ahead).slice(1) : "**Behind** by " + spts(-ahead).slice(1),
+    body: "The book is compared with FMETF every day, because **buying the index fund** is the simple thing we must beat.", diagram: cmp}));
+
+  var pos = (last.positions || []).slice().sort(function(a, b){ return (b.weight || 0) - (a.weight || 0); });
+  var maxW = F && F.portfolio ? F.portfolio.max_weight : null;
+  var held = pos.length ? h("div", null, h("div", {class: "rows", style: "--vw:9.2em"},
+      pos.map(function(p){ return barRow(p.symbol, (p.weight || 0) / Math.max(maxW || .15, .15), pct(p.weight) + " · " + (p.shares || 0).toLocaleString() + " sh", {lim: maxW ? 1 : null}); }),
+      (function(){ var c = 1 - pos.reduce(function(a, p){ return a + (p.weight || 0); }, 0);
+        return c > 0.0005 ? barRow("Cash", c / Math.max(maxW || .15, .15), pct(c), {cls: "grey"}) : null; })()),
+      legend([["a", "Share of the book"], ["lim", "Cap per stock (" + pct(maxW, 0) + ")"]]),
+      h("p", {class: "gloss", text: "Weight is the share of the paper book in that stock; sh is the number of shares, in whole board lots."}))
+    : empty("Holding nothing.", "With an empty book the plan is to hold the index fund.");
+  add(g, card({w: "w7", t1: "what it holds", t2: pos.length + " **stocks** at the close", body: "Holdings after " + dt(last.day, true) + ". No stock may be more than **" + pct(maxW, 0) + " of the book**.", diagram: held}));
+
+  var ords = last.orders || [];
+  var ot = ords.length ? h("table", {class: "tbl"},
+      h("thead", null, h("tr", null, h("th", {text: "Side"}), h("th", {text: "Stock"}), h("th", {class: "r", text: "Shares"}))),
+      h("tbody", null, ords.map(function(o){ return h("tr", null, h("td", null, h("span", {class: "side " + o.side, text: o.side})), h("td", {text: o.symbol}), h("td", {class: "r", text: (o.shares || 0).toLocaleString()})); })))
+    : empty("No trades planned.", "It only trades on rebalance days (every " + (F && F.portfolio ? F.portfolio.rebalance_every : 21) + " trading days) or when the book changes.");
+  add(g, card({w: "w5", t1: "tomorrow at the open", t2: ords.length + " **orders**",
+    body: ords.length ? "Paper orders for the next open. **Nothing is sent to a broker**; this is a paper portfolio." : "Quiet day.", diagram: ot}));
+})();
+
+/* ---------- 02 Ledger ---------- */
+(function(){
+  var lede = L.length
+    ? L.length + " trading days logged since " + dt(L[0].day) + ". Each day carries the fingerprint of the day before, so " + (chain.ok ? "**the record is intact**." : "**the record is broken** at " + dt(chain.broken_at) + ".")
+    : "The ledger is empty. One file per trading day appears here **after the first daily run**.";
+  var g = screenHead("ledger", "every day since the start,", "is the record **intact**?", lede);
+  if (!L.length) { add(g, card({w: "w12", t1: "nothing yet", t2: "Empty **ledger**", diagram: empty("No ledger files found.", "This screen will show one row per trading day, the running result against the index fund, and whether the chain of fingerprints is unbroken.")})); return; }
+
+  var dots = h("div", {class: "dots", role: "img", "aria-label": chain.ok ? "All days check out" : "Chain broken at " + chain.broken_at},
+    L.map(function(e, i){ var ok = chain.per_day ? chain.per_day[i] !== false : true;
+      return h("i", {class: !ok ? "bad" : e.status === "ok" ? "a" : "o", title: e.day + ": " + (ok ? e.status : "does not check out")}); }));
+  var recheck = h("p", {class: "gloss", style: "margin-top:10px"});
+  var chainCard = card({w: "w5", t1: chain.ok ? "fingerprints match" : "a fingerprint does not match",
+    t2: chain.ok ? "Record **intact**" : "Record **broken**",
+    body: chain.ok
+      ? "Every day stores a **fingerprint (hash)** of the day before. Editing any past day would break every day after it."
+      : "Broken at **" + dt(chain.broken_at) + "**: " + (chain.reason || "unknown") + ". Tell Daniel; nobody should edit past days.",
+    diagram: h("div", null, dots, legend([["a", "Normal day"], ["o", "Paused or missed day"]].concat(chain.ok ? [] : [["bad", "Does not check out"]])), recheck)});
+  add(g, chainCard);
+  browserRecheck(recheck);
+
+  var r = last.equity - 1, rb = last.bench_equity - 1;
+  add(g, card({w: "w7", t1: "how it has done", t2: "Book vs **index fund**",
+    body: "Paper book " + spct(r) + ", index fund " + spct(rb) + " since " + dt(L[0].day) + ". Grey ticks under the axis mark **paused or missed days**.",
+    diagram: h("div", null, equityChart(L, 260), legend([["line a", "Paper book"], ["line", "Index fund (FMETF)"], ["", "Paused or missed day"]]))}));
+
+  var rows = [];
+  for (var i = L.length - 1; i >= 0; i--){
+    var e = L[i], p = i > 0 ? L[i - 1] : null;
+    var dr = p && num(e.equity) && num(p.equity) ? e.equity / p.equity - 1 : (num(e.equity) ? e.equity - 1 : null);
+    var db = p && num(e.bench_equity) && num(p.bench_equity) ? e.bench_equity / p.bench_equity - 1 : (num(e.bench_equity) ? e.bench_equity - 1 : null);
+    var ok = chain.per_day ? chain.per_day[i] !== false : true;
+    rows.push(h("tr", null,
+      h("td", null, dt(e.day, true), e.note ? h("div", {class: "note", text: e.note}) : null),
+      h("td", null, h("span", {class: "st " + e.status, text: e.status})),
+      h("td", {class: "r " + (dr > 0 ? "pos" : ""), text: spct(dr, 2)}),
+      h("td", {class: "r", text: spct(db, 2)}),
+      h("td", {class: "r hide-s", text: String((e.orders || []).length)}),
+      h("td", {class: "hide-s"}, h("span", {class: "hash", title: e.hash, text: short(e.hash)}), ok ? null : h("span", {class: "st killed", text: "bad", style: "margin-left:6px"}))));
+  }
+  add(g, card({w: "w12", t1: "day by day", t2: "The **ledger**",
+    body: "Newest first. Book and index columns are that day's change. This screen has no controls: **the past is read only by design**.",
+    diagram: h("div", {class: "scroll"}, h("table", {class: "tbl"},
+      h("thead", null, h("tr", null, h("th", {text: "Day"}), h("th", {text: "Status"}), h("th", {class: "r", text: "Book"}), h("th", {class: "r", text: "Index"}), h("th", {class: "r hide-s", text: "Orders"}), h("th", {class: "hide-s", text: "Fingerprint"}))),
+      h("tbody", null, rows)))}));
+})();
+
+/* second, independent check in the browser: recompute each fingerprint */
+function browserRecheck(out){
+  /* fingerprints were recomputed from the full files when the page was built (the files hold
+     values this page must not show); here the browser re-checks that each day links to the last */
+  var bad = 0;
+  for (var i = 1; i < L.length; i++) if (L[i].prev_hash !== L[i - 1].hash) bad++;
+  out.textContent = "Fingerprints recomputed from the ledger files when this page was built. Links re-checked in this browser: " +
+    (bad ? bad + " day" + (bad === 1 ? "" : "s") + " do not link to the day before." : "every day links to the day before.");
+}
+
+/* ---------- 03 Research ---------- */
+(function(){
+  var fams = D.families || [];
+  var lede = T.length
+    ? T.length + " strategy versions tested across " + fams.length + " families. **" + passed.length + " passed every check**; the rest are kept, because every try counts toward the luck correction."
+    : "No trials yet. Each tested strategy version will appear here **with its verdict**.";
+  var g = screenHead("research", "how many ideas we tried,", "which ones **survived**", lede);
+  var runSay = h("div", {class: "says"}, say("Start a search run"), say("Start a search run on the <family> family"));
+  if (!T.length) {
+    add(g, card({w: "w12", t1: "nothing tested yet", t2: "Empty **registry**", diagram: empty("No trial files found.", "The court writes one file per tested version into the trials folder. When it has run, this screen shows how many were tried, which families passed and why the others died."), after: runSay}));
+  } else {
+    var dots = h("div", {class: "dots", role: "img", "aria-label": T.length + " trials, " + passed.length + " passed"},
+      T.slice().sort(function(a, b){ return (b.passed - a.passed) || (a.family < b.family ? -1 : 1); })
+        .map(function(t){ return h("i", {class: t.passed ? "a" : "", title: t.name + (t.passed ? " (passed)" : "")}); }));
+    add(g, card({w: "w5", t1: "every try, one square", t2: T.length + " tried, **" + passed.length + "** passed",
+      body: "More tries make a lucky fluke more likely, so **the bar rises with every try**. That is why failures are never deleted.",
+      diagram: h("div", null, dots, legend([["a", "Passed"], ["", "Failed"]])), after: runSay}));
+
+    var mx = Math.max.apply(null, fams.map(function(f){ return f.passed + f.failed; }));
+    var famRows = h("div", {class: "rows"}, fams.map(function(f){
+      var n = f.passed + f.failed;
+      var b = h("div", {class: "bar", role: "img", "aria-label": fam(f.family) + ": " + f.passed + " passed of " + n},
+        h("i", {style: "width:" + f.passed / mx * 100 + "%"}),
+        h("i", {class: "grey", style: "left:" + f.passed / mx * 100 + "%;width:" + f.failed / mx * 100 + "%"}));
+      return h("div", {class: "row"}, h("span", {class: "k", text: fam(f.family)}), b, h("span", {class: "v", text: f.passed + " / " + n}));
+    }));
+    var best = fams.filter(function(f){ return f.passed; }).map(function(f){ return fam(f.family); });
+    add(g, card({w: "w7", t1: "by family", t2: "Which families **passed**",
+      body: best.length ? "Survivors came from **" + best.join(", ") + "**. A family is one kind of idea, tried with different settings." : "**No family has a survivor yet.** A family is one kind of idea, tried with different settings.",
+      diagram: h("div", null, famRows, legend([["a", "Passed"], ["", "Failed"]]))}));
+
+    var rs = (D.reasons || []).filter(function(r){ return r.count; });
+    var fails = T.length - passed.length;
+    var rmx = Math.max.apply(null, rs.map(function(r){ return r.count; }).concat([1]));
+    var top = rs.slice().sort(function(a, b){ return b.count - a.count; })[0];
+    add(g, card({w: "w7", t1: "and why the rest died", t2: "Causes of **death**",
+      body: fails ? fails + " versions failed. The most common cause: **" + (top ? top.label.toLowerCase() : "none") + "**. One version can fail several checks." : "Nothing has failed yet.",
+      diagram: h("div", {class: "rows", style: "--kw:minmax(96px,170px)"}, rs.map(function(r){
+        return h("div", null, barRow(r.label, r.count / rmx, r.count + " of " + fails, {cls: "grey"}), h("div", {class: "gloss", style: "margin:2px 0 4px", text: r.gloss}));
+      }))}));
+
+    var vs = F && F.vault;
+    add(g, card({w: "w5", t1: "the last clean test", t2: vaultOpen ? "Sealed data **opened**" : "Sealed data **locked**",
+      body: vaultOpen ? "Data from 1 Jan 2023 on has been opened. It was the one-time final exam; **it cannot be sealed again**."
+        : "Data from 1 Jan 2023 on is locked in code. It is opened **once**, after the search is frozen, as a final exam nobody has peeked at.",
+      diagram: h("div", {class: "rows", style: "--vw:8.5em"},
+        barRow("Research years", 1, "2009 to 2022", {cls: "grey"}),
+        barRow("Sealed years", 4 / 17.4, vaultOpen ? "opened" : "2023 on, locked")),
+      after: vaultOpen ? null : say("Open the sealed data", {daniel: true})}));
+
+    var ranked = T.slice().sort(function(a, b){ return (b.v.deflated_sharpe_p || 0) - (a.v.deflated_sharpe_p || 0); }).slice(0, 10);
+    add(g, card({w: "w12", t1: "the ten best scores", t2: "Closest to **real**",
+      body: "Ranked by the score after correcting for luck. To pass, a version needs **95% or more** there and must clear every other check.",
+      diagram: h("div", null, h("div", {class: "scroll"}, h("table", {class: "tbl"},
+        h("thead", null, h("tr", null, h("th", {text: "Version"}), h("th", {text: "Score after luck"}), h("th", {class: "r", text: "Gain vs index"}), h("th", {class: "r hide-s", text: "Worst fall"}), h("th", {class: "r hide-s", text: "Fooled itself"}), h("th", {class: "hide-s", text: "Verdict"}))),
+        h("tbody", null, ranked.map(function(t){
+          var v = t.v;
+          return h("tr", null,
+            h("td", null, h("div", {text: t.name}), h("div", {class: "note", text: fam(t.family) + " · " + short(t.id)})),
+            h("td", {style: "min-width:84px"}, h("div", {class: "bar", role: "img", "aria-label": "score " + pct(v.deflated_sharpe_p, 0)}, h("i", {class: t.passed ? "" : "grey", style: "width:" + (v.deflated_sharpe_p || 0) * 100 + "%"}), h("span", {class: "lim", style: "left:calc(95% - 1px)"})), h("div", {class: "note", text: pct(v.deflated_sharpe_p, 0)})),
+            h("td", {class: "r " + (v.ann_excess > 0 ? "pos" : ""), text: spct(v.ann_excess)}),
+            h("td", {class: "r hide-s", text: pct(v.max_drawdown, 0)}),
+            h("td", {class: "r hide-s", text: v.pbo == null ? "n/a" : pct(v.pbo, 0)}),
+            h("td", {class: "hide-s"}, h("span", {class: "st" + (t.passed ? " ok" : ""), text: t.passed ? "passed" : "failed"})));
+        })))),
+        legend([["a", "Score after luck (passed)"], ["lim", "Pass line, 95%"]]))}));
+  }
+
+  add(g, card({w: "w12", t1: "words on this page", t2: "What the **numbers** mean",
+    diagram: h("dl", {class: "terms"}, [
+      ["Score after luck", "Deflated Sharpe: the chance the strategy really beats the index fund, after correcting for how many versions we tried. Pass line 95%."],
+      ["Fooled itself", "PBO, probability of backtest overfitting: the chance the search picked a winner that only looked good by luck. Must be under 50%."],
+      ["Yearly gain vs index", "Average gain per year over FMETF, after fees and estimated trading costs."],
+      ["Sharpe", "Gain per unit of bumpiness. Higher is smoother."],
+      ["Worst fall", "Max drawdown: the biggest drop from a high point before recovering."],
+      ["Time slices", "The test years are cut into 4 slices; a pass needs a gain over the index fund in at least 3."],
+      ["Big-stock test", "It must still work using only stocks that trade PHP 5 million or more a day."],
+      ["Peeked at the future", "The look-ahead test failed: the strategy used data it could not have had that day."]
+    ].map(function(x){ return [h("dt", {text: x[0]}), h("dd", {text: x[1]})]; }))}));
+})();
+
+/* ---------- 04 Ideas ---------- */
+(function(){
+  var ORDER = ["proposed", "approved", "running", "passed", "dead"];
+  var GLOSS = {proposed: "waiting for a yes", approved: "yes, waiting to be coded", running: "being tested", passed: "survived every check", dead: "failed, kept on file"};
+  var by = {}; ORDER.forEach(function(k){ by[k] = []; });
+  IDEAS.forEach(function(i){ (by[i.status] || (by[i.status] = [])).push(i); });
+  var waiting = by.proposed.length;
+  var lede = IDEAS.length
+    ? IDEAS.length + " ideas on file. " + (waiting ? "**" + waiting + " waiting** for a yes or no." : "**None waiting** for a decision.") + " Anyone can add one in plain words."
+    : "No ideas yet. **Say one in plain words** and your Claude files it.";
+  var g = screenHead("ideas", "waiting, running, passed, dead:", "where each **idea** is", lede);
+
+  var pipe = h("div", {class: "pipe"}, ORDER.map(function(k){
+    return h("div", {class: by[k].length ? "on" : ""}, h("div", {class: "lab", text: k}),
+      h("div", {class: "dots"}, by[k].map(function(){ return h("i", {class: k === "dead" ? "" : "a"}); })),
+      h("div", {class: "gloss", style: "margin-top:8px", text: GLOSS[k]}));
+  }));
+  add(g, card({w: "w12", t1: "the queue", t2: "Ideas by **stage**",
+    body: "An idea is written down **before** it is tested, and a result never rewrites it. Dead ideas stay: they count toward the luck correction.",
+    diagram: pipe, after: say("Submit an idea: <your idea in one sentence>")}));
+  if (!IDEAS.length) { add(g, card({w: "w12", t1: "empty queue", t2: "No **ideas** yet", diagram: empty("No idea files found.", "Ideas live in control/ideas/, one file each.")})); return; }
+
+  ORDER.concat(Object.keys(by).filter(function(k){ return ORDER.indexOf(k) < 0; })).forEach(function(k){
+    by[k].forEach(function(i){
+      var trials = (i.trials || []).map(byId);
+      var found = trials.filter(Boolean);
+      var tdots = (i.trials || []).length ? h("div", null,
+          h("div", {class: "dots"}, trials.map(function(t){ return h("i", {class: t ? (t.passed ? "a" : "") : "o", title: t ? t.name : "trial not found"}); })),
+          h("div", {class: "gloss", style: "margin-top:6px", text: found.length + " version" + (found.length === 1 ? "" : "s") + " tested, " + found.filter(function(t){ return t.passed; }).length + " passed" + (found.length < i.trials.length ? "; " + (i.trials.length - found.length) + " not in the registry here" : "")}))
+        : h("div", {class: "gloss", text: k === "proposed" || k === "approved" ? "Not tested yet." : "No trials linked."});
+      var says = [];
+      var tt = "‘" + i.title + "’";
+      if (k === "proposed") { says.push(say("Approve the idea " + tt)); says.push(say("Reject the idea " + tt)); }
+      if (k === "approved") says.push(say("Start testing the idea " + tt));
+      if (k === "passed") says.push(say("Add the passed version of " + tt + " to the book", {daniel: true}));
+      var paras = String(i.body || "").split(/\n\s*\n/).filter(Boolean);
+      add(g, card({w: "w6 idea", t1: k + (i.from ? ", from " + cap(i.from) : ""), t2: i.title,
+        body: paras.map(function(p, n){ return p.replace(/\*/g, ""); }),
+        diagram: h("div", null, i.family ? h("div", {class: "gloss", style: "margin-bottom:6px", text: "Family: " + fam(i.family)}) : null, tdots),
+        after: says.length ? h("div", {class: "says"}, says) : null}));
+    });
+  });
+})();
+
+/* ---------- 05 Book ---------- */
+(function(){
+  var B = D.book || {strategies: [], ledger_book: []};
+  var st = B.strategies || [];
+  var lede = st.length
+    ? st.length + " passed strateg" + (st.length === 1 ? "y" : "ies") + " in the paper portfolio. Sizing is code: **equal risk across families**, then a volatility target."
+    : "The book is empty, so the paper portfolio **holds the index fund (FMETF)**.";
+  var g = screenHead("book", "the paper portfolio,", "which strategies, **how much**", lede);
+  var COL = ["var(--acc-fill)", "var(--ink)", "var(--mute)", "var(--faint)"];
+  if (!F) add(g, card({w: "w12", t1: "no control file", t2: "Book **unknown**", diagram: empty("control/factory.toml not found.", "The book is the list of strategies in that file.")}));
+  else if (!st.length) add(g, card({w: "w12", t1: "nothing promoted yet", t2: "Holding the **index fund**", body: "A strategy enters the book only after it passes every check and **Daniel approves** it.",
+    diagram: h("div", {class: "stack", role: "img", "aria-label": "100% index fund"}, h("i", {style: "width:100%;background:var(--faint)"}))}));
+  else {
+    var stack = h("div", {class: "stack", role: "img", "aria-label": "Risk share per strategy"}, st.map(function(b, n){
+      return h("i", {title: (b.name || b.trial_id) + ": " + pct(b.share, 0), style: "width:" + (b.share || 0) * 100 + "%;background:" + COL[n % COL.length]}); }));
+    add(g, card({w: "w12", t1: "in the book now", t2: st.length + " **strategies**",
+      body: "Each bar is a strategy's **share of the risk budget**, not of the cash: calmer strategies get more cash for the same risk.",
+      diagram: h("div", null, stack, h("div", {class: "rows", style: "margin-top:16px;gap:18px"}, st.map(function(b, n){
+          var v = b.v || {};
+          return h("div", null,
+            h("div", {class: "srow"}, h("span", {class: "k"}, h("i", {"aria-hidden": "true", style: "display:inline-block;width:10px;height:10px;margin-right:8px;background:" + COL[n % COL.length]}), b.found ? b.name : short(b.trial_id)), h("span", {class: "dec", text: num(b.share) ? pct(b.share, 0) + " of risk" : "?"})),
+            h("div", {class: "gloss", text: b.found ? fam(b.family) + " · score after luck " + pct(v.deflated_sharpe_p, 0) + " · yearly gain vs index " + spct(v.ann_excess) : "Trial not found in the registry on this build."}),
+            say("Remove " + (b.name || b.trial_id) + " (" + short(b.trial_id) + ") from the book", {daniel: true}));
+        })), B.mismatch ? h("p", {class: "gloss", style: "margin-top:12px", text: "The control file and the last ledger day list different strategies. The change takes effect at the next daily run."}) : null)}));
+  }
+  var inBook = {}; st.forEach(function(b){ inBook[b.trial_id] = 1; });
+  var cand = passed.filter(function(t){ return !inBook[t.id]; });
+  add(g, card({w: "w12", t1: "passed, not in the book", t2: cand.length + " **candidates**",
+    body: cand.length ? "These passed every check. Adding one changes real decisions, so **only Daniel approves it**." : "No passed strategy is waiting. New survivors appear here after a search run.",
+    diagram: cand.length ? h("div", {class: "rows"}, cand.map(function(t){
+      return h("div", null,
+        h("div", {class: "srow"}, h("span", {class: "k", text: t.name}), h("span", {class: "hash", text: short(t.id)})),
+        h("div", {class: "gloss", text: fam(t.family) + " · score after luck " + pct(t.v.deflated_sharpe_p, 0) + " · yearly gain vs index " + spct(t.v.ann_excess) + " · worst fall " + pct(t.v.max_drawdown, 0)}),
+        say("Add " + t.name + " (" + short(t.id) + ") to the book", {daniel: true}));
+    })) : null}));
+})();
+
+/* ---------- 06 Safety ---------- */
+(function(){
+  var S = D.safety || {};
+  var checks = [];
+  function gauge(label, now, lim, gloss, extra){
+    var ok = !(num(now) && num(lim) && now >= lim);
+    checks.push(ok);
+    var scale = Math.max(lim || 0, now || 0) * 1.25 || 1;
+    return h("div", {style: "margin-bottom:14px"},
+      barRow(label, num(now) ? now / scale : 0, num(now) ? pct(now) + " of " + pct(lim, 0) : "no data", {lim: num(lim) ? lim / scale : null, cls: ok ? "" : "bad"}),
+      h("div", {class: "gloss", style: "margin-top:3px", text: gloss + (extra || "")}));
+  }
+  var dd = S.drawdown, gap = S.gap;
+  var gauges = h("div", {style: "--vw:8.5em"},
+    gauge("Fall from peak", dd ? dd.now : null, S.max_drawdown, "How far the book is below its best day.", dd ? " Worst so far: " + pct(dd.worst) + "." : ""),
+    gauge("Behind index", gap ? gap.shortfall : null, S.max_gap, gap ? "How far the book trails FMETF over the last " + (gap.full ? "6 months" : gap.days + " trading days (less than 6 months of history)") + "." : "Needs at least two ledger days.", ""),
+    gauge("Biggest stock", S.max_weight_now, S.max_weight_limit, "Largest single holding as a share of the book."),
+    legend([["a", "Now"], ["lim", "Limit"]]));
+  var allOk = checks.every(Boolean);
+  var noData = !L.length;
+  var lede = noData ? "No ledger days yet, so there is **nothing to measure**. " + (F ? "The limits below are already set." : "No control file either, so no limits are set.")
+    : allOk ? "All limits respected on " + dt(last.day, true) + ". If one is crossed, the daily job **sets the kill switch itself**."
+    : "A limit has been crossed. The daily job **sets the kill switch** and the exit list below applies.";
+  var g = screenHead("safety", "the limits, checked daily:", "are we **inside** them?", lede);
+  add(g, card({w: "w7", t1: "limits", t2: noData ? "Nothing to **measure**" : allOk ? "All **inside**" : "Limit **crossed**", body: "The bar is where we are now; the line is the limit set in the control file. **Crossing a line stops everything.**", diagram: gauges,
+    after: say("Change the drawdown limit to <number>%", {daniel: true})}));
+
+  function sw(label, state, on, gloss){ return h("div", {style: "margin-bottom:12px"}, h("div", {class: "srow"}, h("span", {class: "k", text: label}), h("span", {class: "st" + (on === "bad" ? " killed" : on ? " ok" : ""), text: state})), h("div", {class: "gloss", text: gloss})); }
+  add(g, card({w: "w5", t1: "switches", t2: "What is **on**",
+    body: "Paper money only. Real money is a separate step that **only Daniel can approve**.",
+    diagram: h("div", null,
+      sw("Daily run", !F ? "unknown" : paused ? "paused" : "on", !paused && !!F, "writes one ledger day per trading day"),
+      sw("Kill switch", killed ? "ON" : "off", killed ? "bad" : false, "stops everything, exits to the index fund"),
+      sw("Sealed data", vaultOpen ? "opened" : "locked", false, "2023 on, the one-time final exam"),
+      sw("Real money", "off", false, "no broker is connected"),
+      sw("Record", L.length ? (chain.ok ? "intact" : "broken") : "empty", L.length ? (chain.ok ? true : "bad") : false, "fingerprint chain of the ledger")),
+    after: h("div", {class: "says"}, paused ? say("Resume the daily run") : say("Pause the daily run"), say("Start using real money", {daniel: true}))}));
+
+  var pos = last ? (last.positions || []) : [];
+  var exit = pos.length ? h("table", {class: "tbl"},
+      h("thead", null, h("tr", null, h("th", {text: "Side"}), h("th", {text: "Stock"}), h("th", {class: "r", text: "Shares"}))),
+      h("tbody", null, pos.map(function(p){ return h("tr", null, h("td", null, h("span", {class: "side sell", text: "sell"})), h("td", {text: p.symbol}), h("td", {class: "r", text: (p.shares || 0).toLocaleString()})); }),
+        h("tr", null, h("td", null, h("span", {class: "side buy", text: "buy"})), h("td", {text: "FMETF"}), h("td", {class: "r", text: "with all proceeds"}))))
+    : empty("Nothing to sell.", "The book holds no stocks, so the exit is already the index fund.");
+  add(g, card({w: "w12", t1: killed ? "the kill switch is on" : "if we pull the kill switch", t2: "Go to the **index fund**",
+    body: killed ? "Everything is stopped. These are the **exit orders** for the next open." : "This is what the kill switch would do at the next open: **sell every stock, buy FMETF**. Either person can pull it.",
+    diagram: exit, after: killed ? say("Turn the kill switch off and resume the daily run") : say("Stop everything (kill switch)")}));
+})();
+
+/* ---------- tabs, hash routing ---------- */
+var IDS = ["today", "ledger", "research", "ideas", "book", "safety"];
+var tabs = Array.prototype.slice.call(document.querySelectorAll("nav.tabs button"));
+function show(id, focus){
+  if (IDS.indexOf(id) < 0) id = "today";
+  IDS.forEach(function(k){ document.getElementById(k).classList.toggle("show", k === id); });
+  tabs.forEach(function(b){ var on = b.getAttribute("data-s") === id; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+  animate(document.getElementById(id));
+}
+tabs.forEach(function(b, i){
+  b.addEventListener("click", function(){ location.hash = b.getAttribute("data-s"); });
+  b.addEventListener("keydown", function(e){
+    var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (d) { e.preventDefault(); var n = IDS[(i + d + IDS.length) % IDS.length]; location.hash = n; show(n, true); }
+  });
+});
+window.addEventListener("hashchange", function(){ show(location.hash.slice(1)); });
+
+/* ---------- motion: terminal on twos (12 fps, stepped, no fades) ---------- */
+var GLYPHS = "▓▒░█/\\<>*#";
+var timers = [];
+function animate(root){
+  timers.forEach(clearInterval); timers = [];
+  if (REDUCED) return;
+  root.querySelectorAll(".type").forEach(function(el){
+    var full = el.getAttribute("data-full") || el.textContent; el.setAttribute("data-full", full);
+    var i = 0; el.textContent = "";
+    var id = setInterval(function(){
+      i = Math.min(full.length, i + 2);
+      el.textContent = full.slice(0, i) + (i < full.length ? GLYPHS[(Math.random() * GLYPHS.length) | 0] : "");
+      if (i >= full.length) clearInterval(id);
+    }, 83);
+    timers.push(id);
+  });
+  root.querySelectorAll(".dec").forEach(function(el){
+    var full = el.getAttribute("data-full") || el.textContent; el.setAttribute("data-full", full);
+    var k = 0;
+    var id = setInterval(function(){
+      k++;
+      var out = "";
+      for (var j = 0; j < full.length; j++){
+        var c = full[j];
+        out += j < k - 2 || !/[0-9]/.test(c) ? c : String((Math.random() * 10) | 0);
+      }
+      el.textContent = out;
+      if (k - 2 >= full.length) { el.textContent = full; clearInterval(id); }
+    }, 83);
+    timers.push(id);
+  });
+}
+show(location.hash.slice(1) || "today");
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research Factory Portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter:wght@400;600;800;900&display=swap">
+<style>
+:root{
+  --ground:#0b0b0c; --card:#161618; --card2:#1d1d20; --line:#2a2a2e; --grid:rgba(255,255,255,.035);
+  --grid-major:rgba(255,255,255,.07); --ink:#f1efe8; --mute:#9a9893; --faint:#5d5c59;
+  --acc:#c8ff3d; --acc-fill:#c8ff3d; --on-acc:#0b0b0c; --bad:#ff4d3d; --shadow:rgba(0,0,0,.55);
+  --grain:.09; --serif:"Instrument Serif","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --ground:#f4f2ec; --card:#fbfaf6; --card2:#efede6; --line:#d9d6cc; --grid:rgba(0,0,0,.04);
+    --grid-major:rgba(0,0,0,.075); --ink:#151515; --mute:#5f5d57; --faint:#a19e95;
+    --acc:#4e7a00; --acc-fill:#9fd31f; --on-acc:#0b0b0c; --bad:#c8281a; --shadow:rgba(40,35,20,.18);
+    --grain:.05; color-scheme:light;
+  }
+}
+:root[data-theme="light"]{
+  --ground:#f4f2ec; --card:#fbfaf6; --card2:#efede6; --line:#d9d6cc; --grid:rgba(0,0,0,.04);
+  --grid-major:rgba(0,0,0,.075); --ink:#151515; --mute:#5f5d57; --faint:#a19e95;
+  --acc:#4e7a00; --acc-fill:#9fd31f; --on-acc:#0b0b0c; --bad:#c8281a; --shadow:rgba(40,35,20,.18);
+  --grain:.05; color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.5 var(--sans);
+  font-variant-numeric:tabular-nums;overflow-x:hidden;min-height:100vh}
+/* texture: 60 px grid with majors every 300, grain, sideways mottle, vignette */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(var(--grid-major) 1px,transparent 1px),linear-gradient(90deg,var(--grid-major) 1px,transparent 1px),
+    linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:300px 300px,300px 300px,60px 60px,60px 60px;background-position:-1px -1px}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:var(--grain);
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.4 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='300'><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='.004 .03' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .7 0'/></filter><rect width='100%' height='100%' filter='url(%23m)'/></svg>");
+  mix-blend-mode:overlay}
+.vignette{position:fixed;inset:0;pointer-events:none;z-index:0;box-shadow:inset 0 0 160px 40px var(--shadow)}
+.crop{position:fixed;width:18px;height:18px;pointer-events:none;z-index:1;border-color:var(--faint);border-style:solid;border-width:0}
+.crop.tl{top:12px;left:12px;border-top-width:1px;border-left-width:1px}
+.crop.tr{top:12px;right:12px;border-top-width:1px;border-right-width:1px}
+.crop.bl{bottom:12px;left:12px;border-bottom-width:1px;border-left-width:1px}
+.crop.br{bottom:12px;right:12px;border-bottom-width:1px;border-right-width:1px}
+.ruler{position:fixed;top:0;bottom:0;left:0;width:8px;pointer-events:none;z-index:1;opacity:.6;
+  background:repeating-linear-gradient(to bottom,var(--faint) 0 1px,transparent 1px 60px) left/8px 100% no-repeat,
+    repeating-linear-gradient(to bottom,var(--faint) 0 1px,transparent 1px 12px) left/4px 100% no-repeat}
+.wrap{position:relative;z-index:2;max-width:1320px;margin:0 auto;padding:0 60px}
+@media (max-width:760px){.wrap{padding:0 16px}.ruler{display:none}.crop{display:none}}
+
+/* header */
+header.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:30px 0 18px}
+.mark{font:900 15px/1 var(--sans);letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+.mark b{color:var(--acc)}
+.mark .br{color:var(--mute);font-weight:400}
+.top .spacer{flex:1}
+.top .built{color:var(--mute);font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);
+  padding:3px 10px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.chip .dot{width:8px;height:8px;background:var(--faint)}
+.chip.on .dot{background:var(--acc-fill)}
+.chip.bad{border-color:var(--bad);color:var(--bad)} .chip.bad .dot{background:var(--bad)}
+.practice{border:1px dashed var(--faint);color:var(--mute);padding:8px 14px;font-size:13.5px;margin:0 0 18px}
+.practice b{color:var(--ink)}
+
+/* tabs */
+nav.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:0;border:1px solid var(--line);background:var(--card);margin-bottom:30px}
+nav.tabs button{all:unset;cursor:pointer;padding:12px 14px;border-right:1px solid var(--line);display:flex;gap:10px;align-items:baseline}
+nav.tabs button:last-child{border-right:0}
+nav.tabs .n{font:italic 15px var(--serif);color:var(--faint)}
+nav.tabs .l{font:800 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+nav.tabs button:hover .l{color:var(--ink)}
+nav.tabs button[aria-selected="true"]{background:var(--acc-fill)}
+nav.tabs button[aria-selected="true"] .l,nav.tabs button[aria-selected="true"] .n{color:var(--on-acc)}
+nav.tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:-4px}
+@media (max-width:760px){
+  nav.tabs{grid-template-columns:repeat(3,1fr)}
+  nav.tabs button{padding:10px;border-bottom:1px solid var(--line);justify-content:center}
+  nav.tabs button:nth-child(3n){border-right:0}
+  nav.tabs button:nth-child(n+4){border-bottom:0}
+  nav.tabs .n{display:none}
+}
+
+/* screen header (Kallaway bands) */
+.screen{display:none} .screen.show{display:block}
+.head{margin:0 0 30px;max-width:900px}
+.t1{font:italic 400 clamp(26px,3.2vw,38px)/1.05 var(--serif);color:var(--acc);margin:0;min-height:1.05em}
+.t2{font:900 clamp(30px,5vw,60px)/1 var(--sans);text-transform:uppercase;letter-spacing:-.015em;margin:2px 0 14px}
+.t2 em,.ct2 em{font-style:normal;color:var(--acc)}
+.lede{font-size:17px;max-width:62ch;margin:0;color:var(--ink)}
+.lede b,.body b{color:var(--acc);font-weight:700}
+
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:30px;margin-bottom:30px}
+.card{position:relative;grid-column:span 6;background:var(--card);border:1px solid var(--line);
+  padding:26px 26px 22px;box-shadow:4px 4px 0 var(--shadow);min-width:0}
+.card.w12{grid-column:span 12}.card.w8{grid-column:span 8}.card.w4{grid-column:span 4}.card.w7{grid-column:span 7}.card.w5{grid-column:span 5}
+@media (max-width:1000px){.card,.card.w4,.card.w5,.card.w7,.card.w8{grid-column:span 12}}
+@media (max-width:760px){.grid{gap:18px}.card{padding:20px 16px 18px}}
+.card::before,.card::after{content:"";position:absolute;width:10px;height:10px;border:0 solid var(--faint)}
+.card::before{top:6px;left:6px;border-top-width:1px;border-left-width:1px}
+.card::after{bottom:6px;right:6px;border-bottom-width:1px;border-right-width:1px}
+.fig{position:absolute;top:8px;right:14px;font:italic 13px var(--serif);color:var(--faint)}
+.ct1{font:italic 22px/1.1 var(--serif);color:var(--acc);margin:0}
+.ct2{font:900 21px/1.1 var(--sans);text-transform:uppercase;letter-spacing:-.005em;margin:2px 0 10px}
+.body{color:var(--ink);margin:0 0 16px;max-width:62ch}
+.body p{margin:0 0 8px}
+.gloss{color:var(--mute);font-size:13px}
+.idea .body p:first-child{font-weight:700}
+.srow{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-weight:700;font-size:15px}
+.srow .k{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.empty{border:1px dashed var(--faint);padding:16px;color:var(--mute)}
+.empty b{color:var(--ink)}
+
+/* rows and bars */
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:var(--kw,minmax(56px,130px)) minmax(40px,1fr) var(--vw,6.5em);gap:12px;align-items:center;font-size:14px}
+.row .k{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .v{text-align:right;white-space:nowrap}
+.bar{position:relative;height:14px;background:var(--card2);border:1px solid var(--line)}
+.bar i{position:absolute;top:0;bottom:0;left:0;background:var(--acc-fill)}
+.bar i.grey{background:var(--faint)} .bar i.bad{background:var(--bad)}
+.bar .lim{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--mute);margin:12px 0 0}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.legend i{width:12px;height:8px;background:var(--faint);display:inline-block}
+.legend i.a{background:var(--acc-fill)} .legend i.lim{width:2px;height:12px;background:var(--ink)}
+.legend i.bad{background:var(--bad)} .legend i.o{background:transparent;border:1px solid var(--faint)}
+.legend i.line{height:2px;background:var(--mute)} .legend i.line.a{background:var(--acc)}
+.dots{display:flex;flex-wrap:wrap;gap:4px}
+.dots i{width:11px;height:11px;background:var(--faint);display:block}
+.dots i.a{background:var(--acc-fill)} .dots i.bad{background:var(--bad)} .dots i.o{background:transparent;border:1px solid var(--faint)}
+.stack{display:flex;height:22px;border:1px solid var(--line);background:var(--card2)}
+.stack i{display:block;height:100%;border-right:2px solid var(--card)}
+.stack i:last-child{border-right:0}
+
+/* say-this-to-your-Claude */
+.say{margin-top:16px;border:1px solid var(--line);background:var(--card2);padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.say .who{font:italic 14px var(--serif);color:var(--mute);flex-basis:100%}
+.say q{flex:1 1 220px;font-weight:600;quotes:"\201C" "\201D"}
+.say q i{font-weight:400;color:var(--mute)}
+.say button{all:unset;cursor:pointer;font:800 11.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;
+  border:1px solid var(--ink);padding:5px 10px}
+.say button:hover{background:var(--ink);color:var(--ground)}
+.say button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.say .dan{font:800 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--on-acc);background:var(--acc-fill);padding:3px 7px}
+.says{display:flex;flex-direction:column;gap:0}
+.says .say{margin-top:10px}
+
+/* tables as rows */
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{text-align:left;font:800 11px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--mute);padding:6px 8px;border-bottom:1px solid var(--line)}
+.tbl td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl td.r,.tbl th.r{text-align:right}
+.tbl .note{color:var(--mute);font-size:12.5px}
+.scroll{overflow-x:auto;max-width:100%}
+.hash{font:12px var(--mono);color:var(--mute)}
+.pos{color:var(--acc)} .neg{color:var(--ink)}
+@media (max-width:760px){.tbl .hide-s{display:none}.tbl td,.tbl th{padding:6px 5px}}
+.side{display:inline-block;min-width:38px;text-align:center;font:800 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border:1px solid var(--ink)}
+.side.buy{background:var(--acc-fill);color:var(--on-acc);border-color:var(--acc-fill)}
+.st{font:800 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border:1px solid var(--line);color:var(--mute)}
+.st.ok{color:var(--acc);border-color:var(--acc)} .st.killed{color:var(--bad);border-color:var(--bad)}
+
+/* charts */
+svg.chart{width:100%;height:auto;display:block;overflow:visible}
+svg.chart text{font:12px var(--sans);fill:var(--mute)}
+svg.chart .axis{stroke:var(--line);stroke-width:1}
+svg.chart .bench{stroke:var(--mute);stroke-width:1.6;fill:none;stroke-dasharray:5 4}
+svg.chart .book{stroke:var(--acc);stroke-width:2.4;fill:none}
+svg.chart .zero{stroke:var(--faint);stroke-width:1}
+svg.chart .mark{fill:var(--faint)}
+
+/* ideas */
+.pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border:1px solid var(--line)}
+.pipe>div{padding:12px;border-right:1px solid var(--line);min-width:0}
+.pipe>div:last-child{border-right:0}
+.pipe .lab{font:800 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
+.pipe .on .lab{color:var(--acc)}
+@media (max-width:560px){.pipe{grid-template-columns:repeat(3,1fr)}.pipe>div:nth-child(3){border-right:0}.pipe>div:nth-child(-n+3){border-bottom:1px solid var(--line)}}
+dl.terms{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:8px 18px;margin:0;font-size:14px}
+dl.terms dt{font-weight:700} dl.terms dd{margin:0;color:var(--mute)}
+@media (max-width:560px){dl.terms{grid-template-columns:1fr}dl.terms dd{margin-bottom:6px}}
+
+footer{position:relative;z-index:2;color:var(--mute);font-size:13px;padding:30px 0 60px}
+footer p{margin:0 0 4px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--ground);
+  padding:8px 14px;font-weight:700;font-size:13px;z-index:10;display:none}
+.toast.show{display:block}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div class="vignette" aria-hidden="true"></div>
+<div class="ruler" aria-hidden="true"></div>
+<i class="crop tl" aria-hidden="true"></i><i class="crop tr" aria-hidden="true"></i>
+<i class="crop bl" aria-hidden="true"></i><i class="crop br" aria-hidden="true"></i>
+<div class="wrap">
+  <header class="top">
+    <div class="mark"><span class="br">[</span><b>ttm</b><span class="br">]</span> research factory</div>
+    <span id="state-chips" style="display:flex;gap:8px;flex-wrap:wrap"></span>
+    <span class="spacer"></span>
+    <span class="built" id="built"></span>
+  </header>
+  <div id="practice"></div>
+  <nav class="tabs" role="tablist" aria-label="Screens">
+    <button role="tab" id="tab-today" aria-controls="today" data-s="today"><span class="n">01</span><span class="l">Today</span></button>
+    <button role="tab" id="tab-ledger" aria-controls="ledger" data-s="ledger"><span class="n">02</span><span class="l">Ledger</span></button>
+    <button role="tab" id="tab-research" aria-controls="research" data-s="research"><span class="n">03</span><span class="l">Research</span></button>
+    <button role="tab" id="tab-ideas" aria-controls="ideas" data-s="ideas"><span class="n">04</span><span class="l">Ideas</span></button>
+    <button role="tab" id="tab-book" aria-controls="book" data-s="book"><span class="n">05</span><span class="l">Book</span></button>
+    <button role="tab" id="tab-safety" aria-controls="safety" data-s="safety"><span class="n">06</span><span class="l">Safety</span></button>
+  </nav>
+  <main>
+    <section class="screen" id="today" role="tabpanel" aria-labelledby="tab-today"></section>
+    <section class="screen" id="ledger" role="tabpanel" aria-labelledby="tab-ledger"></section>
+    <section class="screen" id="research" role="tabpanel" aria-labelledby="tab-research"></section>
+    <section class="screen" id="ideas" role="tabpanel" aria-labelledby="tab-ideas"></section>
+    <section class="screen" id="book" role="tabpanel" aria-labelledby="tab-book"></section>
+    <section class="screen" id="safety" role="tabpanel" aria-labelledby="tab-safety"></section>
+  </main>
+  <footer>
+    <p id="summary">Built 2026-12-02 16:52 UTC from fixture: 60 trials (4 passed), 40 ledger days, 6 ideas. Ledger chain intact.</p>
+    <p>This page is read only. To change anything, tell your Claude the sentence shown next to it; Claude edits <span class="hash">control/</span> and commits it under your name. Prices are never shown here: only weights, share counts, returns and verdicts.</p>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><div class="wrap" style="position:relative;z-index:2"><p>This page needs JavaScript to draw its screens. Summary: Built 2026-12-02 16:52 UTC from fixture: 60 trials (4 passed), 40 ledger days, 6 ideas. Ledger chain intact.</p></div></noscript>
+<script>window.PORTAL = {"source":"fixture","built_at":"2026-12-02 16:52 UTC","factory":{"run":{"paused":false},"portfolio":{"capital_php":500000,"min_med_value":1000000,"max_adv_frac":0.05,"max_weight":0.15,"rebalance_every":21},"book":{"strategies":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"]},"safety":{"kill":false,"max_drawdown":0.25,"max_gap_vs_benchmark":0.15},"vault":{"opened":false}},"ideas":[{"file":"2026-10-20-winners-keep-winning.md","title":"Stocks that rose most this year keep rising","from":"agent","status":"passed","family":"momentum","trials":["72c68b3eebc4a24a6a06dfe9019665552de1269f","b464dfddb0a9c1e7b9fe5ad28a840c70ecd0fb30","3f6b2dd4d22146dae3a7b8c0f7e860ef55f71b78","272325321abd3364d3c198ae889cfc258a255ae6","4e59fd175b42cb1db01241c64da237c5afca98fc","0765c1cbc648f2c124e207dce3ba6219776b287e","3e6655eac3cd512237e9e42814d2e5b38a3e92f7","25c6a8b982dc1789d80a2ebe08378c2f7bad1f54","617cde25811c240b90000bc10bf8f988abb60e88","b2d36fbc96a4fcd85497c116d21371e0dd143d6e","f6d795cf23fe30320a45a537bd6430f7c8f38cbf","9faed2f9c6cefac4e15cd2c947448172adeb7eeb"],"body":"Names with the best 12-month return, skipping the last month, beat the index fund over the next month.\n\nWhy it might be true: investors react slowly to good news. Why it might not: on a small exchange the winners are few and costly to trade."},{"file":"2026-10-22-cheap-lottery-stocks.md","title":"Avoid stocks that jump like lottery tickets","from":"joseph","status":"dead","family":"lottery","trials":["105ad68e3b685254e31b25cbdf420bb21a83054f","768be794de75039b2882d88f16a583004154331b","12868403e8639208a68eea822ee18a19128fa656","3961326f7b23d0b0832ada5cb7c68bb13f1ec788","3458f3758802d80aeda65618099c2d6b2b6f1147","397493c36d86a64d2a7948a6417159cbcd3e6e63"],"body":"Stocks with one huge daily jump last month do worse next month, so skipping them should help.\n\nWhy it might be true: people overpay for a long shot. Why it might not: on the PSE these are mostly thin names we cannot trade anyway."},{"file":"2026-11-02-buybacks-go-up.md","title":"Companies that buy back shares go up","from":"joseph","status":"proposed","family":"","trials":[],"body":"When a company announces it is buying back its own shares, the stock beats the index fund over the next three months.\n\nWhy it might be true: the company thinks it is cheap and is putting money behind it. Why it might not: the news is priced in the same day."},{"file":"2026-11-05-payday-effect.md","title":"Stocks rise around payday","from":"joseph","status":"approved","family":"calendar","trials":[],"body":"The index rises in the days around the 15th and the 30th, when salaries land.\n\nWhy it might be true: new savings get invested on payday. Why it might not: the effect is too small to beat a 1.2% round trip."},{"file":"2026-11-08-dividend-before-ex-date.md","title":"Buy high-dividend stocks before the ex-date","from":"daniel","status":"running","family":"dividend","trials":["1387e52d25afa0de9162e3057cb79d871ba251b5","0dfd90dd9f15d567a9bdb04b2a4083054b344f9c","2a3c5dfec779503e4eb182e30e97352bb1e8470a"],"body":"High-yield names drift up in the two weeks before their ex-dividend date.\n\nWhy it might be true: income buyers crowd in late. Why it might not: the drop on the ex-date eats the drift."},{"file":"2026-11-20-oil-leads-miners.md","title":"Oil price moves lead local energy stocks","from":"agent","status":"proposed","family":"","trials":[],"body":"A big week for oil is followed by a good week for local energy and mining names.\n\nWhy it might be true: local prices update slowly to world news. Why it might not: the link is weak and the names are few."}],"trials":[{"id":"008c384fbca32f738eaacba2578543059ab7d6b7","family":"low_vol","name":"low_vol_252_63","params":{"window":252,"rebal":63},"purpose":"research","idea":null,"created_at":"2026-11-28T12:38:00Z","v":{"n_days":3330,"ann_ret":0.06595611421435013,"ann_excess":-0.010907720513942204,"sharpe":0.5098536507002502,"max_drawdown":0.507359073129126,"turnover":2.6999223672876096,"deflated_sharpe_p":0.18513438199401538,"pbo":0.614,"subperiods_positive":3,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","overfit"]},{"id":"03aa689d7e0c1cd8bc592264df45093cbd9fe93e","family":"calendar","name":"calendar_payday_5","params":{"event":"payday","hold":5},"purpose":"research","idea":null,"created_at":"2026-11-16T18:08:00Z","v":{"n_days":3330,"ann_ret":0.053544435653649254,"ann_excess":-0.05529977672786111,"sharpe":0.4055877152977482,"max_drawdown":0.3578011480362708,"turnover":10.784684120129368,"deflated_sharpe_p":0.6235967322724771,"pbo":null,"subperiods_positive":2,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable","illiquid"]},{"id":"0765c1cbc648f2c124e207dce3ba6219776b287e","family":"momentum","name":"momentum_126_0_21","params":{"lookback":126,"skip":0,"rebal":21},"purpose":"research","idea":"2026-10-20-winners-keep-winning.md","created_at":"2026-11-27T14:30:00Z","v":{"n_days":3330,"ann_ret":0.03449337223605992,"ann_excess":0.02317039212393439,"sharpe":-0.05487773586709355,"max_drawdown":0.4433533781957808,"turnover":8.72680840236524,"deflated_sharpe_p":0.566106731811418,"pbo":0.322,"subperiods_positive":2,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable"]},{"id":"0c371196699957adb398b3c69e29c4be8c79c823","family":"calendar","name":"calendar_pre_holiday_3","params":{"event":"pre_holiday","hold":3},"purpose":"research","idea":null,"created_at":"2026-11-15T20:25:00Z","v":{"n_days":3330,"ann_ret":0.021383931368087708,"ann_excess":-0.027352028997496718,"sharpe":-0.07245094790073447,"max_drawdown":0.4586613767486874,"turnover":13.691850293328104,"deflated_sharpe_p":0.28155045860652805,"pbo":null,"subperiods_positive":3,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck"]},{"id":"0dfd90dd9f15d567a9bdb04b2a4083054b344f9c","family":"dividend","name":"dividend_0.3_21","params":{"yield_rank":0.3,"pre_ex_days":21},"purpose":"research","idea":"2026-11-08-dividend-before-ex-date.md","created_at":"2026-11-16T13:05:00Z","v":{"n_days":3330,"ann_ret":0.008992555775725691,"ann_excess":-0.027870705452184785,"sharpe":-0.33173453027039407,"max_drawdown":0.2971307214423885,"turnover":13.579908413305043,"deflated_sharpe_p":0.16202768356509745,"pbo":0.265,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","illiquid"]},{"id":"105ad68e3b685254e31b25cbdf420bb21a83054f","family":"lottery","name":"lottery_5_63","params":{"max_days":5,"rebal":63},"purpose":"research","idea":"2026-10-22-cheap-lottery-stocks.md","created_at":"2026-11-25T17:58:00Z","v":{"n_days":3330,"ann_ret":-0.0072148409098502925,"ann_excess":-0.05292725000245352,"sharpe":-0.1078859555850612,"max_drawdown":0.45526726331378886,"turnover":3.667827852067125,"deflated_sharpe_p":0.7084474463644602,"pbo":0.211,"subperiods_positive":2,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable","illiquid"]},{"id":"12868403e8639208a68eea822ee18a19128fa656","family":"lottery","name":"lottery_10_21","params":{"max_days":10,"rebal":21},"purpose":"research","idea":"2026-10-22-cheap-lottery-stocks.md","created_at":"2026-11-10T17:49:00Z","v":{"n_days":3330,"ann_ret":0.022714690773829295,"ann_excess":-0.013849185440440386,"sharpe":0.6697599101007113,"max_drawdown":0.23483167508441813,"turnover":3.8300149871721825,"deflated_sharpe_p":0.48575673594223145,"pbo":0.211,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","illiquid"]},{"id":"1387e52d25afa0de9162e3057cb79d871ba251b5","family":"dividend","name":"dividend_0.3_10","params":{"yield_rank":0.3,"pre_ex_days":10},"purpose":"research","idea":"2026-11-08-dividend-before-ex-date.md","created_at":"2026-11-20T21:33:00Z","v":{"n_days":3330,"ann_ret":0.10291787840774597,"ann_excess":0.05708853226947975,"sharpe":0.833694303251109,"max_drawdown":0.2598526313290548,"turnover":3.3741440190116965,"deflated_sharpe_p":0.9694473580524274,"pbo":0.265,"subperiods_positive":4,"holds_liquid":true,"lookahead_ok":true,"passed":true},"passed":true,"reasons":[]},{"id":"1b2a47b3fbda0b00bf17b57269c9f5d4d079def7","family":"low_vol","name":"low_vol_126_21","params":{"window":126,"rebal":21},"purpose":"research","idea":null,"created_at":"2026-11-13T17:20:00Z","v":{"n_days":3330,"ann_ret":0.07481961587696148,"ann_excess":-0.05460185584718764,"sharpe":-0.18956325572275537,"max_drawdown":0.2147696131489529,"turnover":2.2706885531565684,"deflated_sharpe_p":0.45243657492055855,"pbo":0.614,"subperiods_positive":0,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","overfit","unstable","illiquid"]},{"id":"1c6d900a599a163940f0a272ae575585ef6911a7","family":"dividend","name":"dividend_0.2_10","params":{"yield_rank":0.2,"pre_ex_days":10},"purpose":"research","idea":"2026-11-08-dividend-before-ex-date.md","created_at":"2026-11-14T10:50:00Z","v":{"n_days":3330,"ann_ret":-0.020231128946635663,"ann_excess":0.03232931431231745,"sharpe":-0.28022054481774866,"max_drawdown":0.4888883728728246,"turnover":10.11304826599006,"deflated_sharpe_p":0.8033925793370044,"pbo":0.265,"subperiods_positive":2,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable"]},{"id":"1d03172339241a912950ff7a27625eefff7da493","family":"reversal","name":"reversal_10_63","params":{"lookback":10,"rebal":63},"purpose":"research","idea":null,"created_at":"2026-11-29T12:27:00Z","v":{"n_days":3330,"ann_ret":0.08743977264811395,"ann_excess":0.0024404878099218985,"sharpe":-0.014551736626746803,"max_drawdown":0.3920310153953727,"turnover":2.702790076122855,"deflated_sharpe_p":0.06267621495893394,"pbo":0.225,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","illiquid"]},{"id":"21210ddef8295aeb30c71ac1ca2f1996eaf49bd3","family":"low_vol","name":"low_vol_126_63","params":{"window":126,"rebal":63},"purpose":"research","idea":null,"created_at":"2026-11-25T21:23:00Z","v":{"n_days":3330,"ann_ret":-0.018836627761399095,"ann_excess":0.0034441320902276334,"sharpe":-0.15391661317935101,"max_drawdown":0.44721324332827805,"turnover":13.92294396238674,"deflated_sharpe_p":0.4093906784937781,"pbo":0.614,"subperiods_positive":2,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","overfit","unstable"]},{"id":"25c6a8b982dc1789d80a2ebe08378c2f7bad1f54","family":"momentum","name":"momentum_252_0_21","params":{"lookback":252,"skip":0,"rebal":21},"purpose":"research","idea":"2026-10-20-winners-keep-winning.md","created_at":"2026-11-24T11:10:00Z","v":{"n_days":3330,"ann_ret":0.0062103342402449815,"ann_excess":-0.001962643369107696,"sharpe":0.14306229401267967,"max_drawdown":0.2763727211868878,"turnover":4.736615044485203,"deflated_sharpe_p":0.7071434078393668,"pbo":0.322,"subperiods_positive":2,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable"]},{"id":"272325321abd3364d3c198ae889cfc258a255ae6","family":"momentum","name":"momentum_126_21_63","params":{"lookback":126,"skip":21,"rebal":63},"purpose":"research","idea":"2026-10-20-winners-keep-winning.md","created_at":"2026-11-20T15:46:00Z","v":{"n_days":3330,"ann_ret":0.020528242559157618,"ann_excess":0.027726931445691855,"sharpe":-0.002259408460976997,"max_drawdown":0.2869493047001423,"turnover":3.3369677445808614,"deflated_sharpe_p":0.7440483712199769,"pbo":0.322,"subperiods_positive":0,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable","illiquid"]},{"id":"29d3620cbebd695dc125684769ee294664a41fe1","family":"high_52w","name":"high_52w_0.9_63","params":{"near":0.9,"rebal":63},"purpose":"research","idea":null,"created_at":"2026-11-27T15:03:00Z","v":{"n_days":3330,"ann_ret":0.06849981133292896,"ann_excess":-0.022656822821649332,"sharpe":0.15735454737068222,"max_drawdown":0.44070960749174204,"turnover":13.771727025392362,"deflated_sharpe_p":0.35500711662155227,"pbo":0.189,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","illiquid"]},{"id":"2a3c5dfec779503e4eb182e30e97352bb1e8470a","family":"dividend","name":"dividend_0.3_5","params":{"yield_rank":0.3,"pre_ex_days":5},"purpose":"research","idea":"2026-11-08-dividend-before-ex-date.md","created_at":"2026-11-18T22:57:00Z","v":{"n_days":3330,"ann_ret":0.07658271739109587,"ann_excess":-0.023466727860443834,"sharpe":0.310370884019466,"max_drawdown":0.35114284033984133,"turnover":5.056208215898929,"deflated_sharpe_p":0.7747616799687815,"pbo":0.265,"subperiods_positive":0,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable"]},{"id":"2e5577ee1873f80e12cdd7a44ea2460578b484b3","family":"high_52w","name":"high_52w_0.85_63","params":{"near":0.85,"rebal":63},"purpose":"research","idea":null,"created_at":"2026-11-11T11:16:00Z","v":{"n_days":3330,"ann_ret":0.06394638187785986,"ann_excess":-0.04258231695439578,"sharpe":0.584813733247336,"max_drawdown":0.29412319830374717,"turnover":1.2188124004581085,"deflated_sharpe_p":0.12882367039806725,"pbo":0.189,"subperiods_positive":2,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable"]},{"id":"3458f3758802d80aeda65618099c2d6b2b6f1147","family":"lottery","name":"lottery_21_63","params":{"max_days":21,"rebal":63},"purpose":"research","idea":"2026-10-22-cheap-lottery-stocks.md","created_at":"2026-11-22T18:17:00Z","v":{"n_days":3330,"ann_ret":-0.012721161401628558,"ann_excess":0.02983079130501244,"sharpe":-0.16822032271270349,"max_drawdown":0.40351532870237594,"turnover":2.842628812173905,"deflated_sharpe_p":0.5164184841737894,"pbo":0.211,"subperiods_positive":2,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable"]},{"id":"36acf5ba6199aa70a58f893ff34a14e3a190267f","family":"high_52w","name":"high_52w_0.95_63","params":{"near":0.95,"rebal":63},"purpose":"research","idea":null,"created_at":"2026-11-11T20:31:00Z","v":{"n_days":3330,"ann_ret":-0.03800500473084744,"ann_excess":0.0096426364260698,"sharpe":0.20615404081237898,"max_drawdown":0.26630977377282244,"turnover":7.171888300730539,"deflated_sharpe_p":0.8818321274062949,"pbo":0.189,"subperiods_positive":0,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable","illiquid"]},{"id":"3961326f7b23d0b0832ada5cb7c68bb13f1ec788","family":"lottery","name":"lottery_5_21","params":{"max_days":5,"rebal":21},"purpose":"research","idea":"2026-10-22-cheap-lottery-stocks.md","created_at":"2026-11-13T17:17:00Z","v":{"n_days":3330,"ann_ret":0.08912905295324458,"ann_excess":-0.007837731883460632,"sharpe":-0.05715787205146022,"max_drawdown":0.23004899157352016,"turnover":7.148287193682476,"deflated_sharpe_p":0.30773410274449003,"pbo":0.211,"subperiods_positive":0,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable","illiquid"]},{"id":"397493c36d86a64d2a7948a6417159cbcd3e6e63","family":"lottery","name":"lottery_21_21","params":{"max_days":21,"rebal":21},"purpose":"research","idea":"2026-10-22-cheap-lottery-stocks.md","created_at":"2026-11-13T21:09:00Z","v":{"n_days":3330,"ann_ret":0.05143381504322967,"ann_excess":-0.03801855771020536,"sharpe":0.5874762651604396,"max_drawdown":0.37014922974950215,"turnover":1.3228472401786475,"deflated_sharpe_p":0.05319551978605993,"pbo":0.211,"subperiods_positive":2,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable","illiquid"]},{"id":"3e6655eac3cd512237e9e42814d2e5b38a3e92f7","family":"momentum","name":"momentum_252_21_63","params":{"lookback":252,"skip":21,"rebal":63},"purpose":"research","idea":"2026-10-20-winners-keep-winning.md","created_at":"2026-12-02T15:01:00Z","v":{"n_days":3330,"ann_ret":0.04633978671170768,"ann_excess":-0.05423640437826412,"sharpe":0.3716412234348663,"max_drawdown":0.4264950990846841,"turnover":13.910247213066244,"deflated_sharpe_p":0.7815130600826462,"pbo":0.322,"subperiods_positive":2,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable","illiquid"]},{"id":"3f6b2dd4d22146dae3a7b8c0f7e860ef55f71b78","family":"momentum","name":"momentum_126_0_63","params":{"lookback":126,"skip":0,"rebal":63},"purpose":"research","idea":"2026-10-20-winners-keep-winning.md","created_at":"2026-12-01T18:27:00Z","v":{"n_days":3330,"ann_ret":-0.016505570609888127,"ann_excess":-0.004747984452065701,"sharpe":0.3028048158188025,"max_drawdown":0.330339139954006,"turnover":8.120678054224252,"deflated_sharpe_p":0.1058821877262576,"pbo":0.322,"subperiods_positive":0,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable","illiquid"]},{"id":"405aaa86689478312185c6d69eb5c5a6b65a7711","family":"calendar","name":"calendar_pre_holiday_5","params":{"event":"pre_holiday","hold":5},"purpose":"research","idea":null,"created_at":"2026-11-13T12:35:00Z","v":{"n_days":3330,"ann_ret":-0.018246779191369904,"ann_excess":-0.044642588666519475,"sharpe":-0.17134022674958962,"max_drawdown":0.5170859685848601,"turnover":7.461985209249145,"deflated_sharpe_p":0.2458224744584977,"pbo":null,"subperiods_positive":2,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable","illiquid"]},{"id":"4191d33f75e952ffdec7b236c19aa1819fb782b0","family":"reversal","name":"reversal_21_63","params":{"lookback":21,"rebal":63},"purpose":"research","idea":null,"created_at":"2026-11-18T18:19:00Z","v":{"n_days":3330,"ann_ret":0.022220852656298862,"ann_excess":0.005745393040304386,"sharpe":0.16796797085855375,"max_drawdown":0.2718252523455392,"turnover":13.376272312308446,"deflated_sharpe_p":0.37195968851801936,"pbo":0.225,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":false,"passed":false},"passed":false,"reasons":["lookahead","luck","illiquid"]},{"id":"4743cf291fbd656e88bd46bc4c5df7b5c639aaaa","family":"high_52w","name":"high_52w_0.9_21","params":{"near":0.9,"rebal":21},"purpose":"research","idea":null,"created_at":"2026-11-14T11:17:00Z","v":{"n_days":3330,"ann_ret":0.0665710448838252,"ann_excess":0.020710843589785033,"sharpe":0.34357100129780815,"max_drawdown":0.5311005464979497,"turnover":6.27732176290291,"deflated_sharpe_p":0.5275730124716657,"pbo":0.189,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","illiquid"]},{"id":"4ceccc5f1b8caa992ec418eefe6315fd5236dfb5","family":"low_vol","name":"low_vol_63_21","params":{"window":63,"rebal":21},"purpose":"research","idea":null,"created_at":"2026-11-29T14:59:00Z","v":{"n_days":3330,"ann_ret":0.0865368327179693,"ann_excess":-0.002416920224909934,"sharpe":-0.18065646989640524,"max_drawdown":0.2970149391019421,"turnover":7.606030009185601,"deflated_sharpe_p":0.7685523070801222,"pbo":0.614,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","overfit","illiquid"]},{"id":"4dfff11eacc0d0aaab0ba6c62dd3d22a30e59340","family":"reversal","name":"reversal_10_5","params":{"lookback":10,"rebal":5},"purpose":"research","idea":null,"created_at":"2026-11-29T21:01:00Z","v":{"n_days":3330,"ann_ret":0.06549646208056736,"ann_excess":0.03356797480613463,"sharpe":0.5378916786213266,"max_drawdown":0.48212750467498366,"turnover":11.638328263229852,"deflated_sharpe_p":0.7084869881343855,"pbo":0.225,"subperiods_positive":1,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable"]},{"id":"4e59fd175b42cb1db01241c64da237c5afca98fc","family":"momentum","name":"momentum_252_0_63","params":{"lookback":252,"skip":0,"rebal":63},"purpose":"research","idea":"2026-10-20-winners-keep-winning.md","created_at":"2026-11-24T11:48:00Z","v":{"n_days":3330,"ann_ret":-0.002568090564275753,"ann_excess":0.033116610511795305,"sharpe":-0.2701276439195417,"max_drawdown":0.3463429876248295,"turnover":10.842832084348242,"deflated_sharpe_p":0.18526623584784924,"pbo":0.322,"subperiods_positive":2,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable","illiquid"]},{"id":"5b200d8e933b9631b8bf149ad683321e76069012","family":"illiquidity","name":"illiquidity_252_21","params":{"window":252,"rebal":21},"purpose":"research","idea":null,"created_at":"2026-11-25T10:19:00Z","v":{"n_days":3330,"ann_ret":-0.0037392466116002165,"ann_excess":0.002321697764792331,"sharpe":-0.12700266573422253,"max_drawdown":0.4716833267490021,"turnover":2.1810720520778957,"deflated_sharpe_p":0.7771694102129378,"pbo":0.548,"subperiods_positive":1,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","overfit","unstable"]},{"id":"6117f9257c8b3db4a3a11b62e92fe3c9b73de8d8","family":"illiquidity","name":"illiquidity_126_63","params":{"window":126,"rebal":63},"purpose":"research","idea":null,"created_at":"2026-11-26T10:08:00Z","v":{"n_days":3330,"ann_ret":0.03390233493254994,"ann_excess":0.01722601224813143,"sharpe":-0.3823122642260043,"max_drawdown":0.4402651097954924,"turnover":11.373573434403438,"deflated_sharpe_p":0.6829556698186462,"pbo":0.548,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","overfit","illiquid"]},{"id":"617cde25811c240b90000bc10bf8f988abb60e88","family":"momentum","name":"momentum_63_0_63","params":{"lookback":63,"skip":0,"rebal":63},"purpose":"research","idea":"2026-10-20-winners-keep-winning.md","created_at":"2026-11-24T13:09:00Z","v":{"n_days":3330,"ann_ret":0.012213753323459538,"ann_excess":-0.03360528257547718,"sharpe":-0.24938124268347162,"max_drawdown":0.3506825778811765,"turnover":8.152854186441555,"deflated_sharpe_p":0.6786930714518866,"pbo":0.322,"subperiods_positive":2,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable","illiquid"]},{"id":"61dc6ab38f703073aaf804530569ceb08e658f1f","family":"dividend","name":"dividend_0.2_21","params":{"yield_rank":0.2,"pre_ex_days":21},"purpose":"research","idea":"2026-11-08-dividend-before-ex-date.md","created_at":"2026-11-25T11:14:00Z","v":{"n_days":3330,"ann_ret":0.0858765645797025,"ann_excess":-0.013466685600452312,"sharpe":-0.31954832948242734,"max_drawdown":0.5255834775000032,"turnover":13.06608924070492,"deflated_sharpe_p":0.5197966595840586,"pbo":0.265,"subperiods_positive":2,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable","illiquid"]},{"id":"6901fd22a130311c9abe590ad2679a79ec781d37","family":"calendar","name":"calendar_turn_of_month_5","params":{"event":"turn_of_month","hold":5},"purpose":"research","idea":null,"created_at":"2026-11-23T18:35:00Z","v":{"n_days":3330,"ann_ret":0.02642518841496242,"ann_excess":-0.041964340519514344,"sharpe":0.010684213516540308,"max_drawdown":0.5346578426637625,"turnover":12.495465221830807,"deflated_sharpe_p":0.7726464180489873,"pbo":null,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","illiquid"]},{"id":"6adf731485d8a759d94c1284c7e891cd8acad85a","family":"high_52w","name":"high_52w_0.95_21","params":{"near":0.95,"rebal":21},"purpose":"research","idea":null,"created_at":"2026-11-26T14:48:00Z","v":{"n_days":3330,"ann_ret":0.08490071265666041,"ann_excess":-0.0492792539776645,"sharpe":0.6104029653012705,"max_drawdown":0.2799938488013564,"turnover":12.39309919895332,"deflated_sharpe_p":0.12481452760362768,"pbo":0.189,"subperiods_positive":2,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable"]},{"id":"6c3bc169e4f1118afd2e6381f287df2a5ed6c051","family":"reversal","name":"reversal_21_21","params":{"lookback":21,"rebal":21},"purpose":"research","idea":null,"created_at":"2026-11-12T22:46:00Z","v":{"n_days":3330,"ann_ret":0.06850434501376848,"ann_excess":-0.04860915507056692,"sharpe":0.027389318201937962,"max_drawdown":0.449022544268885,"turnover":3.5911522449137685,"deflated_sharpe_p":0.8412197939223373,"pbo":0.225,"subperiods_positive":2,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable","illiquid"]},{"id":"72be1bf90cf2e5d2893caebef97874bfb4c9cdc4","family":"illiquidity","name":"illiquidity_252_63","params":{"window":252,"rebal":63},"purpose":"research","idea":null,"created_at":"2026-11-30T17:51:00Z","v":{"n_days":3330,"ann_ret":0.006891971936353207,"ann_excess":-0.05003293524847378,"sharpe":0.5194033197799682,"max_drawdown":0.39548453627357716,"turnover":9.16097241077519,"deflated_sharpe_p":0.6073415484501795,"pbo":0.548,"subperiods_positive":3,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","overfit"]},{"id":"72c68b3eebc4a24a6a06dfe9019665552de1269f","family":"momentum","name":"momentum_63_21_63","params":{"lookback":63,"skip":21,"rebal":63},"purpose":"research","idea":"2026-10-20-winners-keep-winning.md","created_at":"2026-11-23T19:37:00Z","v":{"n_days":3330,"ann_ret":0.10203315000635126,"ann_excess":0.05653141761374157,"sharpe":0.8963602529797658,"max_drawdown":0.185319945547109,"turnover":2.913634235482699,"deflated_sharpe_p":0.988160739524762,"pbo":0.322,"subperiods_positive":3,"holds_liquid":true,"lookahead_ok":true,"passed":true},"passed":true,"reasons":[]},{"id":"74be0dca363440ee75232ed9068b8e86bb5a6c25","family":"high_52w","name":"high_52w_0.85_21","params":{"near":0.85,"rebal":21},"purpose":"research","idea":null,"created_at":"2026-11-11T10:16:00Z","v":{"n_days":3330,"ann_ret":-0.016451024217681062,"ann_excess":0.0285634544092363,"sharpe":0.2915382067524338,"max_drawdown":0.38588004384804064,"turnover":3.6763301102034065,"deflated_sharpe_p":0.44666131701379147,"pbo":0.189,"subperiods_positive":3,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck"]},{"id":"75f3438cfd7ef4fa138e7f0982bf95f5b4809c61","family":"low_vol","name":"low_vol_63_63","params":{"window":63,"rebal":63},"purpose":"research","idea":null,"created_at":"2026-11-27T20:19:00Z","v":{"n_days":3330,"ann_ret":0.07605814242828424,"ann_excess":-0.040754089915752564,"sharpe":0.09228104390835673,"max_drawdown":0.34582296976870064,"turnover":6.100736921634786,"deflated_sharpe_p":0.3312220168453903,"pbo":0.614,"subperiods_positive":3,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","overfit"]},{"id":"768be794de75039b2882d88f16a583004154331b","family":"lottery","name":"lottery_10_63","params":{"max_days":10,"rebal":63},"purpose":"research","idea":"2026-10-22-cheap-lottery-stocks.md","created_at":"2026-12-01T19:08:00Z","v":{"n_days":3330,"ann_ret":-0.0026485083274087814,"ann_excess":-0.05555898864855967,"sharpe":0.29607212697743834,"max_drawdown":0.2694015437894697,"turnover":8.79616854277645,"deflated_sharpe_p":0.34527791683380926,"pbo":0.211,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","illiquid"]},{"id":"99ad6e48d1139bb73b54748e84a44dca07c76d4d","family":"low_vol","name":"low_vol_504_63","params":{"window":504,"rebal":63},"purpose":"research","idea":null,"created_at":"2026-11-26T17:42:00Z","v":{"n_days":3330,"ann_ret":0.11932185840829809,"ann_excess":0.04778094385810631,"sharpe":0.8341887873954171,"max_drawdown":0.21771112974790893,"turnover":1.8276841912587083,"deflated_sharpe_p":0.9868505969710445,"pbo":0.34,"subperiods_positive":4,"holds_liquid":true,"lookahead_ok":true,"passed":true},"passed":true,"reasons":[]},{"id":"9c6f799f8e41cb37c6ee587411ae1d48cd8d4a88","family":"reversal","name":"reversal_21_5","params":{"lookback":21,"rebal":5},"purpose":"research","idea":null,"created_at":"2026-11-30T20:14:00Z","v":{"n_days":3330,"ann_ret":0.07223225393765695,"ann_excess":0.006138694661241187,"sharpe":-0.11277328304770184,"max_drawdown":0.3283449271164126,"turnover":3.171546448946372,"deflated_sharpe_p":0.7370247384778078,"pbo":0.225,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","illiquid"]},{"id":"9faed2f9c6cefac4e15cd2c947448172adeb7eeb","family":"momentum","name":"momentum_63_21_21","params":{"lookback":63,"skip":21,"rebal":21},"purpose":"research","idea":"2026-10-20-winners-keep-winning.md","created_at":"2026-11-13T12:34:00Z","v":{"n_days":3330,"ann_ret":0.022597966361475312,"ann_excess":-0.021957950100946852,"sharpe":-0.19032950867651136,"max_drawdown":0.5446336602648133,"turnover":6.728149288221757,"deflated_sharpe_p":0.14783619145041516,"pbo":0.322,"subperiods_positive":3,"holds_liquid":true,"lookahead_ok":false,"passed":false},"passed":false,"reasons":["lookahead","luck"]},{"id":"a70f3e3360198e20fd55e5af2bead09aa0562a1a","family":"reversal","name":"reversal_5_5","params":{"lookback":5,"rebal":5},"purpose":"research","idea":null,"created_at":"2026-11-22T12:39:00Z","v":{"n_days":3330,"ann_ret":0.020210870222600444,"ann_excess":0.010618507526410484,"sharpe":-0.30658882560373446,"max_drawdown":0.2555996176563299,"turnover":13.91046063342317,"deflated_sharpe_p":0.07451847713086093,"pbo":0.225,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","illiquid"]},{"id":"aa7bfbc9b62dab1f7464544d4b93c94acc8bf91b","family":"calendar","name":"calendar_payday_3","params":{"event":"payday","hold":3},"purpose":"research","idea":null,"created_at":"2026-11-20T16:24:00Z","v":{"n_days":3330,"ann_ret":-0.03977362035072458,"ann_excess":0.01131973391127511,"sharpe":0.5230218741155082,"max_drawdown":0.24201447165726392,"turnover":13.043185178523025,"deflated_sharpe_p":0.6845909735592621,"pbo":null,"subperiods_positive":3,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck"]},{"id":"b2d36fbc96a4fcd85497c116d21371e0dd143d6e","family":"momentum","name":"momentum_63_0_21","params":{"lookback":63,"skip":0,"rebal":21},"purpose":"research","idea":"2026-10-20-winners-keep-winning.md","created_at":"2026-11-12T19:36:00Z","v":{"n_days":3330,"ann_ret":-0.01709169529625186,"ann_excess":-0.037964097652144105,"sharpe":-0.14333030795105278,"max_drawdown":0.36973695561947484,"turnover":8.658605548519322,"deflated_sharpe_p":0.2838444911756987,"pbo":0.322,"subperiods_positive":0,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable"]},{"id":"b464dfddb0a9c1e7b9fe5ad28a840c70ecd0fb30","family":"momentum","name":"momentum_252_21_21","params":{"lookback":252,"skip":21,"rebal":21},"purpose":"research","idea":"2026-10-20-winners-keep-winning.md","created_at":"2026-11-22T18:52:00Z","v":{"n_days":3330,"ann_ret":0.10105409117288242,"ann_excess":0.05669994693811278,"sharpe":0.7673562596864201,"max_drawdown":0.19198573347974446,"turnover":2.547847608928663,"deflated_sharpe_p":0.9739240059936249,"pbo":0.322,"subperiods_positive":4,"holds_liquid":true,"lookahead_ok":true,"passed":true},"passed":true,"reasons":[]},{"id":"b9d91cbca447ff3f420122729dc11749862f63e7","family":"low_vol","name":"low_vol_252_21","params":{"window":252,"rebal":21},"purpose":"research","idea":null,"created_at":"2026-11-10T22:49:00Z","v":{"n_days":3330,"ann_ret":0.060885065524966704,"ann_excess":-0.045768763934277465,"sharpe":-0.244285131835623,"max_drawdown":0.4166854337142233,"turnover":2.5643759461803968,"deflated_sharpe_p":0.10496220551523643,"pbo":0.614,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","overfit","illiquid"]},{"id":"c008d1e737f4a5ef9be044c9eb4bd354ee8bccf5","family":"reversal","name":"reversal_5_63","params":{"lookback":5,"rebal":63},"purpose":"research","idea":null,"created_at":"2026-11-21T15:47:00Z","v":{"n_days":3330,"ann_ret":0.03829629456506108,"ann_excess":-0.014955610992982898,"sharpe":-0.2731111322803005,"max_drawdown":0.37082382066239383,"turnover":13.711699001922183,"deflated_sharpe_p":0.4775516431079271,"pbo":0.225,"subperiods_positive":2,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable"]},{"id":"ccb5e174ff31458903117533ea8b5730c1799f3f","family":"illiquidity","name":"illiquidity_63_63","params":{"window":63,"rebal":63},"purpose":"research","idea":null,"created_at":"2026-11-19T17:09:00Z","v":{"n_days":3330,"ann_ret":0.04185708396334382,"ann_excess":-0.05197414241261474,"sharpe":0.6534008978464344,"max_drawdown":0.4986366246841045,"turnover":3.0182778354590205,"deflated_sharpe_p":0.8445930421146315,"pbo":0.548,"subperiods_positive":3,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","overfit"]},{"id":"d382704d9583bc5ac0991d6dfd4b1f35fe301c56","family":"calendar","name":"calendar_turn_of_month_3","params":{"event":"turn_of_month","hold":3},"purpose":"research","idea":null,"created_at":"2026-11-28T13:17:00Z","v":{"n_days":3330,"ann_ret":-0.03006790997913323,"ann_excess":0.02791447148222484,"sharpe":0.4312220327755122,"max_drawdown":0.49898934339652834,"turnover":4.648290159718902,"deflated_sharpe_p":0.09593958998368401,"pbo":null,"subperiods_positive":3,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck"]},{"id":"d401aaa84c6922b46c86bf289cab8f8744454bb9","family":"illiquidity","name":"illiquidity_63_21","params":{"window":63,"rebal":21},"purpose":"research","idea":null,"created_at":"2026-11-19T18:48:00Z","v":{"n_days":3330,"ann_ret":0.05414025053703734,"ann_excess":0.0011058477219302934,"sharpe":-0.3518331266392556,"max_drawdown":0.4923513401318628,"turnover":12.595250626420645,"deflated_sharpe_p":0.6083255906554146,"pbo":0.548,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","overfit","illiquid"]},{"id":"df3b9cd7a9b14cf2657aafc998c7da21d83758bb","family":"reversal","name":"reversal_10_21","params":{"lookback":10,"rebal":21},"purpose":"research","idea":null,"created_at":"2026-11-10T15:05:00Z","v":{"n_days":3330,"ann_ret":0.06271483776215023,"ann_excess":-0.015137194062608744,"sharpe":-0.18699055938590972,"max_drawdown":0.4117986610887966,"turnover":5.475652015313206,"deflated_sharpe_p":0.7696235110904937,"pbo":0.225,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","illiquid"]},{"id":"e70f813bb6d8aa723a271b30ce971f3abaf0b876","family":"high_52w","name":"high_52w_0.98_21","params":{"near":0.98,"rebal":21},"purpose":"research","idea":null,"created_at":"2026-11-13T12:16:00Z","v":{"n_days":3330,"ann_ret":0.018990557726480235,"ann_excess":-0.02778058115795956,"sharpe":0.20837053030383856,"max_drawdown":0.5243342494249296,"turnover":4.482176706806904,"deflated_sharpe_p":0.1650100719068427,"pbo":0.189,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","illiquid"]},{"id":"f1e82c9e94b9dc42ba362a0c2b4ced66d7cab0b2","family":"low_vol","name":"low_vol_504_21","params":{"window":504,"rebal":21},"purpose":"research","idea":null,"created_at":"2026-11-13T16:56:00Z","v":{"n_days":3330,"ann_ret":0.0766134362742397,"ann_excess":-0.045327570741974244,"sharpe":0.3877318710670158,"max_drawdown":0.43108978031697986,"turnover":2.8587269730150835,"deflated_sharpe_p":0.8357212219547971,"pbo":0.614,"subperiods_positive":2,"holds_liquid":true,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","overfit","unstable"]},{"id":"f3f368cf15ece85ce347c878b0aeb895f3ab7642","family":"reversal","name":"reversal_5_21","params":{"lookback":5,"rebal":21},"purpose":"research","idea":null,"created_at":"2026-11-17T22:41:00Z","v":{"n_days":3330,"ann_ret":-0.02671957083426449,"ann_excess":-0.015342401685661929,"sharpe":-0.028488772177616528,"max_drawdown":0.36892865574675227,"turnover":13.808236961841645,"deflated_sharpe_p":0.5931333107351334,"pbo":0.225,"subperiods_positive":0,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","unstable","illiquid"]},{"id":"f6d795cf23fe30320a45a537bd6430f7c8f38cbf","family":"momentum","name":"momentum_126_21_21","params":{"lookback":126,"skip":21,"rebal":21},"purpose":"research","idea":"2026-10-20-winners-keep-winning.md","created_at":"2026-11-20T16:25:00Z","v":{"n_days":3330,"ann_ret":0.0839027303182624,"ann_excess":0.005596897427917899,"sharpe":0.1670405763778563,"max_drawdown":0.4161574622931947,"turnover":9.790601071843518,"deflated_sharpe_p":0.09805367496917328,"pbo":0.322,"subperiods_positive":3,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","illiquid"]},{"id":"fcc0014dee159e0020c7dec755073a78ccfe4be7","family":"illiquidity","name":"illiquidity_21_63","params":{"window":21,"rebal":63},"purpose":"research","idea":null,"created_at":"2026-11-12T17:00:00Z","v":{"n_days":3330,"ann_ret":0.04647959842804795,"ann_excess":-0.023816230388722617,"sharpe":0.1565371993005098,"max_drawdown":0.5398254938325037,"turnover":8.784119376158475,"deflated_sharpe_p":0.6664901100160334,"pbo":0.548,"subperiods_positive":0,"holds_liquid":false,"lookahead_ok":true,"passed":false},"passed":false,"reasons":["luck","overfit","unstable","illiquid"]},{"id":"fe81d181287f0639db2f2f76c9b055f060e564d2","family":"illiquidity","name":"illiquidity_126_21","params":{"window":126,"rebal":21},"purpose":"research","idea":null,"created_at":"2026-11-18T16:05:00Z","v":{"n_days":3330,"ann_ret":0.007338375784696996,"ann_excess":-0.028752014023071645,"sharpe":0.6834024347497575,"max_drawdown":0.31323686305847964,"turnover":1.4478074055438328,"deflated_sharpe_p":0.8353258288316253,"pbo":0.548,"subperiods_positive":1,"holds_liquid":true,"lookahead_ok":false,"passed":false},"passed":false,"reasons":["lookahead","luck","overfit","unstable"]}],"families":[{"family":"momentum","passed":2,"failed":10},{"family":"reversal","passed":0,"failed":9},{"family":"low_vol","passed":1,"failed":7},{"family":"high_52w","passed":0,"failed":7},{"family":"illiquidity","passed":0,"failed":7},{"family":"calendar","passed":0,"failed":6},{"family":"lottery","passed":0,"failed":6},{"family":"dividend","passed":1,"failed":4}],"reasons":[{"key":"lookahead","label":"Peeked at the future","gloss":"used data it could not have had that day","count":3},{"key":"luck","label":"Could be luck","gloss":"score after correcting for luck was too low","count":56},{"key":"overfit","label":"Search fooled itself","gloss":"chance the search fooled itself was 50% or more","count":14},{"key":"unstable","label":"Only some years","gloss":"beat the index fund in fewer than 3 of 4 time slices","count":30},{"key":"illiquid","label":"Thin stocks only","gloss":"edge vanished in big, easy-to-trade stocks","count":33}],"ledger":[{"day":"2026-10-07","status":"ok","hash":"4f8a93e78c874c723738974f9b815a7b5e1ce33e9d52fa83e21b5efbece4ff90","prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.995442,"bench_equity":0.998132,"positions":[{"symbol":"ALI","weight":0.141,"shares":2000},{"symbol":"ICT","weight":0.0859,"shares":290},{"symbol":"GLO","weight":0.0807,"shares":290},{"symbol":"SM","weight":0.1178,"shares":400},{"symbol":"JFC","weight":0.126,"shares":530},{"symbol":"BDO","weight":0.1142,"shares":300},{"symbol":"AC","weight":0.097,"shares":160},{"symbol":"MONDE","weight":0.1266,"shares":1700},{"symbol":"CNVRG","weight":0.0787,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-08","status":"ok","hash":"c8585b40b66d901e547f8273e7424ec55f3c5de62f9bb7ebd0e68bc2d5478130","prev_hash":"4f8a93e78c874c723738974f9b815a7b5e1ce33e9d52fa83e21b5efbece4ff90","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.992772,"bench_equity":1.000166,"positions":[{"symbol":"ALI","weight":0.1392,"shares":2000},{"symbol":"ICT","weight":0.0869,"shares":290},{"symbol":"GLO","weight":0.086,"shares":290},{"symbol":"SM","weight":0.1209,"shares":400},{"symbol":"JFC","weight":0.1218,"shares":530},{"symbol":"BDO","weight":0.1118,"shares":300},{"symbol":"AC","weight":0.1024,"shares":160},{"symbol":"MONDE","weight":0.1251,"shares":1700},{"symbol":"CNVRG","weight":0.0806,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-09","status":"ok","hash":"8aa5e916a7c59ee4508a564977208a838f1c9cc188b7206c21a9f34893fa9b6e","prev_hash":"c8585b40b66d901e547f8273e7424ec55f3c5de62f9bb7ebd0e68bc2d5478130","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.997215,"bench_equity":1.001232,"positions":[{"symbol":"ALI","weight":0.1365,"shares":2000},{"symbol":"ICT","weight":0.0833,"shares":290},{"symbol":"GLO","weight":0.0846,"shares":290},{"symbol":"SM","weight":0.1199,"shares":400},{"symbol":"JFC","weight":0.1273,"shares":530},{"symbol":"BDO","weight":0.1115,"shares":300},{"symbol":"AC","weight":0.0915,"shares":160},{"symbol":"MONDE","weight":0.1306,"shares":1700},{"symbol":"CNVRG","weight":0.0779,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-12","status":"ok","hash":"aff63653e4f7b4e2432b328126f2dd7cc8a58c52eacc341b62ae751896e32ef0","prev_hash":"8aa5e916a7c59ee4508a564977208a838f1c9cc188b7206c21a9f34893fa9b6e","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.99435,"bench_equity":0.999929,"positions":[{"symbol":"ALI","weight":0.138,"shares":2000},{"symbol":"ICT","weight":0.0869,"shares":290},{"symbol":"GLO","weight":0.0816,"shares":290},{"symbol":"SM","weight":0.1224,"shares":400},{"symbol":"JFC","weight":0.1267,"shares":530},{"symbol":"BDO","weight":0.1039,"shares":300},{"symbol":"AC","weight":0.0989,"shares":160},{"symbol":"MONDE","weight":0.1324,"shares":1700},{"symbol":"CNVRG","weight":0.0742,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-13","status":"ok","hash":"85e57c6b02f619bfa9d6c2b2b35f24cd7765525a267ae07cf454ba1fd4b796f2","prev_hash":"aff63653e4f7b4e2432b328126f2dd7cc8a58c52eacc341b62ae751896e32ef0","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":1.015827,"bench_equity":1.02107,"positions":[{"symbol":"ALI","weight":0.135,"shares":2000},{"symbol":"ICT","weight":0.0869,"shares":290},{"symbol":"GLO","weight":0.0856,"shares":290},{"symbol":"SM","weight":0.1188,"shares":400},{"symbol":"JFC","weight":0.1317,"shares":530},{"symbol":"BDO","weight":0.1103,"shares":300},{"symbol":"AC","weight":0.0931,"shares":160},{"symbol":"MONDE","weight":0.1304,"shares":1700},{"symbol":"CNVRG","weight":0.076,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-14","status":"ok","hash":"c209831b4f65ec1e721f5249d5cb6d831ec7316c547ed75fdf30b0808919804a","prev_hash":"85e57c6b02f619bfa9d6c2b2b35f24cd7765525a267ae07cf454ba1fd4b796f2","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":1.024883,"bench_equity":1.026252,"positions":[{"symbol":"ALI","weight":0.1363,"shares":2000},{"symbol":"ICT","weight":0.0817,"shares":290},{"symbol":"GLO","weight":0.0868,"shares":290},{"symbol":"SM","weight":0.1279,"shares":400},{"symbol":"JFC","weight":0.1331,"shares":530},{"symbol":"BDO","weight":0.1102,"shares":300},{"symbol":"AC","weight":0.0977,"shares":160},{"symbol":"MONDE","weight":0.1309,"shares":1700},{"symbol":"CNVRG","weight":0.0728,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-15","status":"ok","hash":"e872dd7e704b7a100c51b2e0ff2f90df73ed060e4a1a5b3d886886a185500798","prev_hash":"c209831b4f65ec1e721f5249d5cb6d831ec7316c547ed75fdf30b0808919804a","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":1.023671,"bench_equity":1.023884,"positions":[{"symbol":"ALI","weight":0.1324,"shares":2000},{"symbol":"ICT","weight":0.0859,"shares":290},{"symbol":"GLO","weight":0.0833,"shares":290},{"symbol":"SM","weight":0.12,"shares":400},{"symbol":"JFC","weight":0.1209,"shares":530},{"symbol":"BDO","weight":0.1146,"shares":300},{"symbol":"AC","weight":0.098,"shares":160},{"symbol":"MONDE","weight":0.1286,"shares":1700},{"symbol":"CNVRG","weight":0.0782,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-16","status":"ok","hash":"6a7480ffd323aab88cd25043b549ba4f93bd4fffeb45c1f6766daa1933ab4908","prev_hash":"e872dd7e704b7a100c51b2e0ff2f90df73ed060e4a1a5b3d886886a185500798","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":1.0111,"bench_equity":1.009642,"positions":[{"symbol":"ALI","weight":0.1365,"shares":2000},{"symbol":"ICT","weight":0.0908,"shares":290},{"symbol":"GLO","weight":0.084,"shares":290},{"symbol":"SM","weight":0.1209,"shares":400},{"symbol":"JFC","weight":0.1325,"shares":530},{"symbol":"BDO","weight":0.1118,"shares":300},{"symbol":"AC","weight":0.0936,"shares":160},{"symbol":"MONDE","weight":0.1265,"shares":1700},{"symbol":"CNVRG","weight":0.0824,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-19","status":"ok","hash":"73f5070bef436fc74c13d27f09f1f41028c79dc500cd3d619fb605fd4dacb125","prev_hash":"6a7480ffd323aab88cd25043b549ba4f93bd4fffeb45c1f6766daa1933ab4908","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":1.004631,"bench_equity":1.004688,"positions":[{"symbol":"ALI","weight":0.1355,"shares":2000},{"symbol":"ICT","weight":0.0833,"shares":290},{"symbol":"GLO","weight":0.0818,"shares":290},{"symbol":"SM","weight":0.1215,"shares":400},{"symbol":"JFC","weight":0.1265,"shares":530},{"symbol":"BDO","weight":0.1021,"shares":300},{"symbol":"AC","weight":0.0906,"shares":160},{"symbol":"MONDE","weight":0.121,"shares":1700},{"symbol":"CNVRG","weight":0.0783,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-20","status":"ok","hash":"71bdd45bb77a6dce8f2938412756b2487275cd5038a7c68e4618c77fdd7b9c38","prev_hash":"73f5070bef436fc74c13d27f09f1f41028c79dc500cd3d619fb605fd4dacb125","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.996587,"bench_equity":1.005991,"positions":[{"symbol":"ALI","weight":0.1378,"shares":2000},{"symbol":"ICT","weight":0.0879,"shares":290},{"symbol":"GLO","weight":0.0812,"shares":290},{"symbol":"SM","weight":0.1212,"shares":400},{"symbol":"JFC","weight":0.1303,"shares":530},{"symbol":"BDO","weight":0.1018,"shares":300},{"symbol":"AC","weight":0.0954,"shares":160},{"symbol":"MONDE","weight":0.1306,"shares":1700},{"symbol":"CNVRG","weight":0.0805,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-21","status":"ok","hash":"724e416f1e7ca5d5eed8f84ffe52766ff4a2d00268b5f353ce58867500af7aec","prev_hash":"71bdd45bb77a6dce8f2938412756b2487275cd5038a7c68e4618c77fdd7b9c38","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.988882,"bench_equity":1.005076,"positions":[{"symbol":"ALI","weight":0.1371,"shares":2000},{"symbol":"ICT","weight":0.082,"shares":290},{"symbol":"GLO","weight":0.0808,"shares":290},{"symbol":"SM","weight":0.124,"shares":400},{"symbol":"JFC","weight":0.122,"shares":530},{"symbol":"BDO","weight":0.1137,"shares":300},{"symbol":"AC","weight":0.0968,"shares":160},{"symbol":"MONDE","weight":0.129,"shares":1700},{"symbol":"CNVRG","weight":0.0767,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-22","status":"ok","hash":"f34a7d96ee3066072bff428ab9bb2dc5c1aa1a0380b86ee313ebed7e6ca1df12","prev_hash":"724e416f1e7ca5d5eed8f84ffe52766ff4a2d00268b5f353ce58867500af7aec","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.984018,"bench_equity":0.99856,"positions":[{"symbol":"ALI","weight":0.1367,"shares":2000},{"symbol":"ICT","weight":0.0833,"shares":290},{"symbol":"GLO","weight":0.0812,"shares":290},{"symbol":"SM","weight":0.1287,"shares":400},{"symbol":"JFC","weight":0.1253,"shares":530},{"symbol":"BDO","weight":0.1119,"shares":300},{"symbol":"AC","weight":0.095,"shares":160},{"symbol":"MONDE","weight":0.1293,"shares":1700},{"symbol":"CNVRG","weight":0.0772,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-23","status":"ok","hash":"79d909cdd78f2fd553c2afb9813a41c88d88db8a15bdfaab07553a2526968c2b","prev_hash":"f34a7d96ee3066072bff428ab9bb2dc5c1aa1a0380b86ee313ebed7e6ca1df12","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.971033,"bench_equity":0.984724,"positions":[{"symbol":"ALI","weight":0.1334,"shares":2000},{"symbol":"ICT","weight":0.0861,"shares":290},{"symbol":"GLO","weight":0.0789,"shares":290},{"symbol":"SM","weight":0.1237,"shares":400},{"symbol":"JFC","weight":0.1234,"shares":530},{"symbol":"BDO","weight":0.1045,"shares":300},{"symbol":"AC","weight":0.0975,"shares":160},{"symbol":"MONDE","weight":0.1232,"shares":1700},{"symbol":"CNVRG","weight":0.0799,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-26","status":"ok","hash":"43795eb78d02473dc9a8c51927605f23fd3806b3064e6c78bd094537cc9d634f","prev_hash":"79d909cdd78f2fd553c2afb9813a41c88d88db8a15bdfaab07553a2526968c2b","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.982102,"bench_equity":0.996742,"positions":[{"symbol":"ALI","weight":0.1413,"shares":2000},{"symbol":"ICT","weight":0.0825,"shares":290},{"symbol":"GLO","weight":0.0847,"shares":290},{"symbol":"SM","weight":0.122,"shares":400},{"symbol":"JFC","weight":0.129,"shares":530},{"symbol":"BDO","weight":0.1094,"shares":300},{"symbol":"AC","weight":0.0968,"shares":160},{"symbol":"MONDE","weight":0.1316,"shares":1700},{"symbol":"CNVRG","weight":0.0747,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-27","status":"ok","hash":"97559465ccb92ae748d300adb5904129be167e0726d2752fa8deef9e5cb1e22c","prev_hash":"43795eb78d02473dc9a8c51927605f23fd3806b3064e6c78bd094537cc9d634f","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.982389,"bench_equity":0.992883,"positions":[{"symbol":"ALI","weight":0.1411,"shares":2000},{"symbol":"ICT","weight":0.0853,"shares":290},{"symbol":"GLO","weight":0.0824,"shares":290},{"symbol":"SM","weight":0.1277,"shares":400},{"symbol":"JFC","weight":0.1196,"shares":530},{"symbol":"BDO","weight":0.1011,"shares":300},{"symbol":"AC","weight":0.0977,"shares":160},{"symbol":"MONDE","weight":0.1304,"shares":1700},{"symbol":"CNVRG","weight":0.0785,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-28","status":"ok","hash":"ba9339e0eaf102a1135a94f39de0ef643df608a21a7ffd036d9bfd476ae914b6","prev_hash":"97559465ccb92ae748d300adb5904129be167e0726d2752fa8deef9e5cb1e22c","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.968871,"bench_equity":0.977646,"positions":[{"symbol":"ALI","weight":0.1357,"shares":2000},{"symbol":"ICT","weight":0.0851,"shares":290},{"symbol":"GLO","weight":0.0831,"shares":290},{"symbol":"SM","weight":0.1248,"shares":400},{"symbol":"JFC","weight":0.1357,"shares":530},{"symbol":"BDO","weight":0.1028,"shares":300},{"symbol":"AC","weight":0.0918,"shares":160},{"symbol":"MONDE","weight":0.1225,"shares":1700},{"symbol":"CNVRG","weight":0.08,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-29","status":"ok","hash":"c83d428ff43cf6118ed262e7ef83d51d51d1382c2aa45e54629d403dd7038425","prev_hash":"ba9339e0eaf102a1135a94f39de0ef643df608a21a7ffd036d9bfd476ae914b6","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.964265,"bench_equity":0.971458,"positions":[{"symbol":"ALI","weight":0.138,"shares":2000},{"symbol":"ICT","weight":0.0794,"shares":290},{"symbol":"GLO","weight":0.0845,"shares":290},{"symbol":"SM","weight":0.1242,"shares":400},{"symbol":"JFC","weight":0.1243,"shares":530},{"symbol":"BDO","weight":0.1078,"shares":300},{"symbol":"AC","weight":0.0941,"shares":160},{"symbol":"MONDE","weight":0.1294,"shares":1700},{"symbol":"CNVRG","weight":0.0772,"shares":5800}],"orders":[],"note":""},{"day":"2026-10-30","status":"gap","hash":"d0046939114292eb0c73bb2350a27bff510a2f1c0b110d5f92b1e6669ec07409","prev_hash":"c83d428ff43cf6118ed262e7ef83d51d51d1382c2aa45e54629d403dd7038425","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.964265,"bench_equity":0.971458,"positions":[{"symbol":"ALI","weight":0.1393,"shares":2000},{"symbol":"ICT","weight":0.0825,"shares":290},{"symbol":"GLO","weight":0.0798,"shares":290},{"symbol":"SM","weight":0.1213,"shares":400},{"symbol":"JFC","weight":0.1268,"shares":530},{"symbol":"BDO","weight":0.1071,"shares":300},{"symbol":"AC","weight":0.0989,"shares":160},{"symbol":"MONDE","weight":0.1291,"shares":1700},{"symbol":"CNVRG","weight":0.0785,"shares":5800}],"orders":[],"note":"Run missed (data source timed out). Backfilled the next day."},{"day":"2026-11-02","status":"ok","hash":"ff6c5c86c22cb7d16aff0971a3538949276fe00ac0f17ce6e357abe37c1e703d","prev_hash":"d0046939114292eb0c73bb2350a27bff510a2f1c0b110d5f92b1e6669ec07409","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.976171,"bench_equity":0.976244,"positions":[{"symbol":"ALI","weight":0.1348,"shares":2000},{"symbol":"ICT","weight":0.0852,"shares":290},{"symbol":"GLO","weight":0.0838,"shares":290},{"symbol":"SM","weight":0.1233,"shares":400},{"symbol":"JFC","weight":0.1211,"shares":530},{"symbol":"BDO","weight":0.1079,"shares":300},{"symbol":"AC","weight":0.0966,"shares":160},{"symbol":"MONDE","weight":0.1291,"shares":1700},{"symbol":"CNVRG","weight":0.0759,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-03","status":"ok","hash":"5bcfe9313c6365279696864ddd56224ce83a0dd1586bbbb92a203fb6f85aaff8","prev_hash":"ff6c5c86c22cb7d16aff0971a3538949276fe00ac0f17ce6e357abe37c1e703d","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.967858,"bench_equity":0.96804,"positions":[{"symbol":"ALI","weight":0.1397,"shares":2000},{"symbol":"ICT","weight":0.0876,"shares":290},{"symbol":"GLO","weight":0.0812,"shares":290},{"symbol":"SM","weight":0.1181,"shares":400},{"symbol":"JFC","weight":0.1248,"shares":530},{"symbol":"BDO","weight":0.1037,"shares":300},{"symbol":"AC","weight":0.098,"shares":160},{"symbol":"MONDE","weight":0.1315,"shares":1700},{"symbol":"CNVRG","weight":0.0766,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-04","status":"ok","hash":"3d25264c783aea56cc5c33a59541f33ae4725565d0d5df328469cb4648319a30","prev_hash":"5bcfe9313c6365279696864ddd56224ce83a0dd1586bbbb92a203fb6f85aaff8","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.979214,"bench_equity":0.972909,"positions":[{"symbol":"ALI","weight":0.1364,"shares":2000},{"symbol":"ICT","weight":0.0857,"shares":290},{"symbol":"GLO","weight":0.084,"shares":290},{"symbol":"SM","weight":0.119,"shares":400},{"symbol":"JFC","weight":0.1279,"shares":530},{"symbol":"BDO","weight":0.1063,"shares":300},{"symbol":"AC","weight":0.0975,"shares":160},{"symbol":"MONDE","weight":0.125,"shares":1700},{"symbol":"CNVRG","weight":0.0769,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-05","status":"ok","hash":"d3332dcfd45d23caa2aefe12e5aa07b59dc8154a045e06aba943d992a311b58b","prev_hash":"3d25264c783aea56cc5c33a59541f33ae4725565d0d5df328469cb4648319a30","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.976082,"bench_equity":0.974492,"positions":[{"symbol":"ALI","weight":0.1344,"shares":2000},{"symbol":"ICT","weight":0.0864,"shares":290},{"symbol":"GLO","weight":0.0813,"shares":290},{"symbol":"SM","weight":0.1187,"shares":400},{"symbol":"JFC","weight":0.1237,"shares":530},{"symbol":"BDO","weight":0.1075,"shares":300},{"symbol":"AC","weight":0.0951,"shares":160},{"symbol":"MONDE","weight":0.1268,"shares":1700},{"symbol":"CNVRG","weight":0.0794,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-06","status":"ok","hash":"99010c45c5cadcbb2d75bf8974c5f2803c4d889b9a918ec43b14b6682771a038","prev_hash":"d3332dcfd45d23caa2aefe12e5aa07b59dc8154a045e06aba943d992a311b58b","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.979878,"bench_equity":0.978541,"positions":[{"symbol":"ALI","weight":0.1289,"shares":2000},{"symbol":"ICT","weight":0.0858,"shares":290},{"symbol":"GLO","weight":0.0835,"shares":290},{"symbol":"SM","weight":0.1207,"shares":400},{"symbol":"JFC","weight":0.1326,"shares":530},{"symbol":"BDO","weight":0.115,"shares":300},{"symbol":"AC","weight":0.0984,"shares":160},{"symbol":"MONDE","weight":0.1271,"shares":1700},{"symbol":"CNVRG","weight":0.0816,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-09","status":"ok","hash":"2c5d768f6d1ac965e82b15106dec43bb9133b9b09eb94666e7f881e4e9f1a13f","prev_hash":"99010c45c5cadcbb2d75bf8974c5f2803c4d889b9a918ec43b14b6682771a038","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.980917,"bench_equity":0.985451,"positions":[{"symbol":"ALI","weight":0.142,"shares":2000},{"symbol":"ICT","weight":0.082,"shares":290},{"symbol":"GLO","weight":0.0787,"shares":290},{"symbol":"SM","weight":0.1246,"shares":400},{"symbol":"JFC","weight":0.1319,"shares":530},{"symbol":"BDO","weight":0.11,"shares":300},{"symbol":"AC","weight":0.098,"shares":160},{"symbol":"MONDE","weight":0.1319,"shares":1700},{"symbol":"CNVRG","weight":0.0731,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-10","status":"ok","hash":"6a8dea2916242de2bc8ad600f499324cd601785d27161699b83d58166399530b","prev_hash":"2c5d768f6d1ac965e82b15106dec43bb9133b9b09eb94666e7f881e4e9f1a13f","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.986844,"bench_equity":0.988291,"positions":[{"symbol":"ALI","weight":0.1323,"shares":2000},{"symbol":"ICT","weight":0.0873,"shares":290},{"symbol":"GLO","weight":0.0809,"shares":290},{"symbol":"SM","weight":0.1224,"shares":400},{"symbol":"JFC","weight":0.1264,"shares":530},{"symbol":"BDO","weight":0.1146,"shares":300},{"symbol":"AC","weight":0.0958,"shares":160},{"symbol":"MONDE","weight":0.1271,"shares":1700},{"symbol":"CNVRG","weight":0.0731,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-11","status":"ok","hash":"aa6de11da0079e147afd23b2e63261b61a49872ebdedd7f017292cbc7cb2cb43","prev_hash":"6a8dea2916242de2bc8ad600f499324cd601785d27161699b83d58166399530b","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.989343,"bench_equity":0.982872,"positions":[{"symbol":"ALI","weight":0.1381,"shares":2000},{"symbol":"ICT","weight":0.088,"shares":290},{"symbol":"GLO","weight":0.0841,"shares":290},{"symbol":"SM","weight":0.1163,"shares":400},{"symbol":"JFC","weight":0.1246,"shares":530},{"symbol":"BDO","weight":0.1082,"shares":300},{"symbol":"AC","weight":0.0979,"shares":160},{"symbol":"MONDE","weight":0.1243,"shares":1700},{"symbol":"CNVRG","weight":0.0755,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-12","status":"paused","hash":"68ae3900d5e9225242b7a13643c94f883664a72fa46a054b4b3cd381e7881ed6","prev_hash":"aa6de11da0079e147afd23b2e63261b61a49872ebdedd7f017292cbc7cb2cb43","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.989343,"bench_equity":0.982872,"positions":[{"symbol":"ALI","weight":0.1338,"shares":2000},{"symbol":"ICT","weight":0.0831,"shares":290},{"symbol":"GLO","weight":0.0814,"shares":290},{"symbol":"SM","weight":0.1215,"shares":400},{"symbol":"JFC","weight":0.123,"shares":530},{"symbol":"BDO","weight":0.1068,"shares":300},{"symbol":"AC","weight":0.0956,"shares":160},{"symbol":"MONDE","weight":0.1343,"shares":1700},{"symbol":"CNVRG","weight":0.0772,"shares":5800}],"orders":[],"note":"Paused by Daniel for a data check. No trades."},{"day":"2026-11-13","status":"ok","hash":"6e953f2156cfae9232e3243b7be47bc3e6f6998910be36470d199de6a24cd187","prev_hash":"68ae3900d5e9225242b7a13643c94f883664a72fa46a054b4b3cd381e7881ed6","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.982468,"bench_equity":0.973545,"positions":[{"symbol":"ALI","weight":0.1404,"shares":2000},{"symbol":"ICT","weight":0.0865,"shares":290},{"symbol":"GLO","weight":0.0827,"shares":290},{"symbol":"SM","weight":0.1197,"shares":400},{"symbol":"JFC","weight":0.1269,"shares":530},{"symbol":"BDO","weight":0.1057,"shares":300},{"symbol":"AC","weight":0.0963,"shares":160},{"symbol":"MONDE","weight":0.1331,"shares":1700},{"symbol":"CNVRG","weight":0.0775,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-16","status":"ok","hash":"d38cdb8f781b0a36e0a0de40c0474e70c546393f4bad8bfa1427aaeadcc18435","prev_hash":"6e953f2156cfae9232e3243b7be47bc3e6f6998910be36470d199de6a24cd187","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.999011,"bench_equity":0.986226,"positions":[{"symbol":"ALI","weight":0.1371,"shares":2000},{"symbol":"ICT","weight":0.0825,"shares":290},{"symbol":"GLO","weight":0.0846,"shares":290},{"symbol":"SM","weight":0.1226,"shares":400},{"symbol":"JFC","weight":0.1195,"shares":530},{"symbol":"BDO","weight":0.115,"shares":300},{"symbol":"AC","weight":0.0988,"shares":160},{"symbol":"MONDE","weight":0.1335,"shares":1700},{"symbol":"CNVRG","weight":0.0804,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-17","status":"ok","hash":"6ba7f739c030b3d1860b6e235bc34f6da0385e55838bc15947fcb9fcd6c5da1a","prev_hash":"d38cdb8f781b0a36e0a0de40c0474e70c546393f4bad8bfa1427aaeadcc18435","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":1.000596,"bench_equity":0.986171,"positions":[{"symbol":"ALI","weight":0.1338,"shares":2000},{"symbol":"ICT","weight":0.0884,"shares":290},{"symbol":"GLO","weight":0.0815,"shares":290},{"symbol":"SM","weight":0.129,"shares":400},{"symbol":"JFC","weight":0.124,"shares":530},{"symbol":"BDO","weight":0.1123,"shares":300},{"symbol":"AC","weight":0.0995,"shares":160},{"symbol":"MONDE","weight":0.1291,"shares":1700},{"symbol":"CNVRG","weight":0.0763,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-18","status":"ok","hash":"1e9cc6237ca553b4c23a618499dddb0d4d13256186fcd50d0d4be76cf1dab9f1","prev_hash":"6ba7f739c030b3d1860b6e235bc34f6da0385e55838bc15947fcb9fcd6c5da1a","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.997953,"bench_equity":0.977634,"positions":[{"symbol":"ALI","weight":0.141,"shares":2000},{"symbol":"ICT","weight":0.0901,"shares":290},{"symbol":"GLO","weight":0.0812,"shares":290},{"symbol":"SM","weight":0.1278,"shares":400},{"symbol":"JFC","weight":0.129,"shares":530},{"symbol":"BDO","weight":0.1124,"shares":300},{"symbol":"AC","weight":0.0968,"shares":160},{"symbol":"MONDE","weight":0.1265,"shares":1700},{"symbol":"CNVRG","weight":0.0765,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-19","status":"ok","hash":"42a0f5bb5787deb5112d49e998e384b66bf3afeaf7d167111ca36cf43a71126e","prev_hash":"1e9cc6237ca553b4c23a618499dddb0d4d13256186fcd50d0d4be76cf1dab9f1","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":1.009023,"bench_equity":0.988343,"positions":[{"symbol":"ALI","weight":0.1373,"shares":2000},{"symbol":"ICT","weight":0.0861,"shares":290},{"symbol":"GLO","weight":0.0832,"shares":290},{"symbol":"SM","weight":0.1262,"shares":400},{"symbol":"JFC","weight":0.124,"shares":530},{"symbol":"BDO","weight":0.111,"shares":300},{"symbol":"AC","weight":0.0941,"shares":160},{"symbol":"MONDE","weight":0.1282,"shares":1700},{"symbol":"CNVRG","weight":0.0756,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-20","status":"ok","hash":"51fd20e4dc55122fcd2afbf761c4d4ef11de5ba4caef7064dd9f267347beb35e","prev_hash":"42a0f5bb5787deb5112d49e998e384b66bf3afeaf7d167111ca36cf43a71126e","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.996153,"bench_equity":0.976222,"positions":[{"symbol":"ALI","weight":0.131,"shares":2000},{"symbol":"ICT","weight":0.0895,"shares":290},{"symbol":"GLO","weight":0.0788,"shares":290},{"symbol":"SM","weight":0.1196,"shares":400},{"symbol":"JFC","weight":0.1276,"shares":530},{"symbol":"BDO","weight":0.1083,"shares":300},{"symbol":"AC","weight":0.0991,"shares":160},{"symbol":"MONDE","weight":0.1276,"shares":1700},{"symbol":"CNVRG","weight":0.0734,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-23","status":"ok","hash":"a6454343f39a96ccf9b3df6958a9e31892cf9356dbedc2f91c60768ad6ab96be","prev_hash":"51fd20e4dc55122fcd2afbf761c4d4ef11de5ba4caef7064dd9f267347beb35e","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":1.005806,"bench_equity":0.9862,"positions":[{"symbol":"ALI","weight":0.1487,"shares":2000},{"symbol":"ICT","weight":0.0833,"shares":290},{"symbol":"GLO","weight":0.0808,"shares":290},{"symbol":"SM","weight":0.1215,"shares":400},{"symbol":"JFC","weight":0.1222,"shares":530},{"symbol":"BDO","weight":0.1118,"shares":300},{"symbol":"AC","weight":0.0993,"shares":160},{"symbol":"MONDE","weight":0.1346,"shares":1700},{"symbol":"CNVRG","weight":0.0779,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-24","status":"ok","hash":"3f70b59051849dbe9a5097745c69af0730ea7e62910791f01da64671c9991cca","prev_hash":"a6454343f39a96ccf9b3df6958a9e31892cf9356dbedc2f91c60768ad6ab96be","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":1.012159,"bench_equity":0.986205,"positions":[{"symbol":"ALI","weight":0.1417,"shares":2000},{"symbol":"ICT","weight":0.0851,"shares":290},{"symbol":"GLO","weight":0.0808,"shares":290},{"symbol":"SM","weight":0.1185,"shares":400},{"symbol":"JFC","weight":0.1272,"shares":530},{"symbol":"BDO","weight":0.1094,"shares":300},{"symbol":"AC","weight":0.0975,"shares":160},{"symbol":"MONDE","weight":0.1321,"shares":1700},{"symbol":"CNVRG","weight":0.0742,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-25","status":"ok","hash":"a308e0d15664f20f25e190fd160e4ddb323b7274e7d35db65b961522ea99d0d4","prev_hash":"3f70b59051849dbe9a5097745c69af0730ea7e62910791f01da64671c9991cca","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":1.019288,"bench_equity":0.990896,"positions":[{"symbol":"ALI","weight":0.1349,"shares":2000},{"symbol":"ICT","weight":0.086,"shares":290},{"symbol":"GLO","weight":0.0854,"shares":290},{"symbol":"SM","weight":0.1214,"shares":400},{"symbol":"JFC","weight":0.1263,"shares":530},{"symbol":"BDO","weight":0.1084,"shares":300},{"symbol":"AC","weight":0.0962,"shares":160},{"symbol":"MONDE","weight":0.1261,"shares":1700},{"symbol":"CNVRG","weight":0.078,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-26","status":"ok","hash":"f51b3af7420b3c34c2e0080090531af22943da62d782f0b49293dbe6cd4f66d6","prev_hash":"a308e0d15664f20f25e190fd160e4ddb323b7274e7d35db65b961522ea99d0d4","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":1.006893,"bench_equity":0.980903,"positions":[{"symbol":"ALI","weight":0.1379,"shares":2000},{"symbol":"ICT","weight":0.0889,"shares":290},{"symbol":"GLO","weight":0.0806,"shares":290},{"symbol":"SM","weight":0.1215,"shares":400},{"symbol":"JFC","weight":0.1288,"shares":530},{"symbol":"BDO","weight":0.1084,"shares":300},{"symbol":"AC","weight":0.0959,"shares":160},{"symbol":"MONDE","weight":0.1292,"shares":1700},{"symbol":"CNVRG","weight":0.0737,"shares":5800}],"orders":[],"note":""},{"day":"2026-11-27","status":"ok","hash":"a734928578c593971596cd746f3a61ecc4fd536a8e963512b8aabd95a237fea3","prev_hash":"f51b3af7420b3c34c2e0080090531af22943da62d782f0b49293dbe6cd4f66d6","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.994612,"bench_equity":0.967552,"positions":[{"symbol":"ALI","weight":0.1322,"shares":2000},{"symbol":"ICT","weight":0.0854,"shares":290},{"symbol":"GLO","weight":0.0822,"shares":290},{"symbol":"SM","weight":0.1183,"shares":400},{"symbol":"JFC","weight":0.1224,"shares":530},{"symbol":"BDO","weight":0.1066,"shares":300},{"symbol":"AC","weight":0.0984,"shares":160},{"symbol":"MONDE","weight":0.1194,"shares":1700},{"symbol":"CNVRG","weight":0.0785,"shares":5800}],"orders":[],"note":""},{"day":"2026-12-01","status":"ok","hash":"cd360f586bb92ee01433884cfe42d3908154ce4037adf5066115967de4d5ef31","prev_hash":"a734928578c593971596cd746f3a61ecc4fd536a8e963512b8aabd95a237fea3","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.991817,"bench_equity":0.967162,"positions":[{"symbol":"ALI","weight":0.1373,"shares":2000},{"symbol":"ICT","weight":0.085,"shares":290},{"symbol":"GLO","weight":0.0794,"shares":290},{"symbol":"SM","weight":0.1204,"shares":400},{"symbol":"JFC","weight":0.1263,"shares":530},{"symbol":"BDO","weight":0.1105,"shares":300},{"symbol":"AC","weight":0.0952,"shares":160},{"symbol":"MONDE","weight":0.1272,"shares":1700},{"symbol":"CNVRG","weight":0.0715,"shares":5800}],"orders":[],"note":""},{"day":"2026-12-02","status":"ok","hash":"94c074b253126f617b0e845c7f3bc27fe21219894206a2261589b18600bccbbd","prev_hash":"cd360f586bb92ee01433884cfe42d3908154ce4037adf5066115967de4d5ef31","book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"equity":0.987689,"bench_equity":0.96094,"positions":[{"symbol":"ALI","weight":0.1384,"shares":2000},{"symbol":"ICT","weight":0.0852,"shares":290},{"symbol":"GLO","weight":0.0826,"shares":290},{"symbol":"SM","weight":0.1261,"shares":400},{"symbol":"JFC","weight":0.122,"shares":530},{"symbol":"BDO","weight":0.1093,"shares":300},{"symbol":"AC","weight":0.0948,"shares":160},{"symbol":"MONDE","weight":0.1314,"shares":1700},{"symbol":"CNVRG","weight":0.0735,"shares":5800}],"orders":[{"symbol":"ALI","side":"buy","shares":500},{"symbol":"ICT","side":"sell","shares":60},{"symbol":"GLO","side":"buy","shares":35},{"symbol":"SM","side":"sell","shares":50}],"note":""}],"chain":{"ok":true,"n":40,"broken_at":null,"reason":"","per_day":[true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true]},"book":{"strategies":[{"trial_id":"72c68b3eebc4a24a6a06dfe9019665552de1269f","found":true,"share":0.5,"name":"momentum_63_21_63","family":"momentum","passed":true,"v":{"n_days":3330,"ann_ret":0.10203315000635126,"ann_excess":0.05653141761374157,"sharpe":0.8963602529797658,"max_drawdown":0.185319945547109,"turnover":2.913634235482699,"deflated_sharpe_p":0.988160739524762,"pbo":0.322,"subperiods_positive":3,"holds_liquid":true,"lookahead_ok":true,"passed":true}},{"trial_id":"99ad6e48d1139bb73b54748e84a44dca07c76d4d","found":true,"share":0.5,"name":"low_vol_504_63","family":"low_vol","passed":true,"v":{"n_days":3330,"ann_ret":0.11932185840829809,"ann_excess":0.04778094385810631,"sharpe":0.8341887873954171,"max_drawdown":0.21771112974790893,"turnover":1.8276841912587083,"deflated_sharpe_p":0.9868505969710445,"pbo":0.34,"subperiods_positive":4,"holds_liquid":true,"lookahead_ok":true,"passed":true}}],"ledger_book":["72c68b3eebc4a24a6a06dfe9019665552de1269f","99ad6e48d1139bb73b54748e84a44dca07c76d4d"],"mismatch":false},"safety":{"max_drawdown":0.25,"max_gap":0.15,"kill":false,"drawdown":{"now":0.036290971749946,"worst":0.059146263524714526},"gap":{"shortfall":0.0,"days":39,"full":false},"max_weight_limit":0.15,"max_weight_now":0.1384}};</script>
+<script>
+(function(){
+"use strict";
+var D = window.PORTAL || {};
+var REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+var F = D.factory || null;
+var L = D.ledger || [];
+var T = D.trials || [];
+var IDEAS = D.ideas || [];
+var SVGNS = "http://www.w3.org/2000/svg";
+var figN = 0;
+
+/* ---------- small helpers ---------- */
+function h(tag, attrs){
+  var el = document.createElement(tag);
+  if (attrs) for (var k in attrs){
+    var v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "html") el.innerHTML = v;
+    else if (k === "text") el.textContent = v;
+    else if (k === "style") el.setAttribute("style", v);
+    else el.setAttribute(k, v);
+  }
+  for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+  return el;
+}
+function add(el, c){
+  if (c == null || c === false) return;
+  if (Array.isArray(c)) { c.forEach(function(x){ add(el, x); }); return; }
+  el.appendChild(typeof c === "object" ? c : document.createTextNode(String(c)));
+}
+function s(tag, attrs){
+  var el = document.createElementNS(SVGNS, tag);
+  for (var k in attrs) el.setAttribute(k, attrs[k]);
+  for (var i = 2; i < arguments.length; i++){
+    var c = arguments[i]; if (c == null) continue;
+    el.appendChild(typeof c === "object" ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+function esc(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+/* "**word**" marks the one accent phrase */
+function acc(t){ return esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"); }
+function accEm(t){ return esc(t).replace(/\*\*(.+?)\*\*/g, "<em>$1</em>"); }
+function num(x){ return typeof x === "number" && isFinite(x); }
+function pct(x, d){ return num(x) ? (x * 100).toFixed(d == null ? 1 : d) + "%" : "n/a"; }
+function spct(x, d){ return num(x) ? (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(d == null ? 1 : d) + "%" : "n/a"; }
+function spts(x){ return num(x) ? (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1) + " pts" : "n/a"; }
+var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+var DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+function dt(iso, withDow){
+  if (!iso) return "?";
+  var p = String(iso).split("-"); if (p.length < 3) return iso;
+  var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+  return (withDow ? DOW[d.getUTCDay()] + " " : "") + d.getUTCDate() + " " + MON[d.getUTCMonth()] + (withDow ? "" : " " + d.getUTCFullYear());
+}
+function cap(t){ t = String(t || ""); return t.charAt(0).toUpperCase() + t.slice(1); }
+function fam(f){ return String(f || "?").replace(/_/g, " "); }
+function short(id){ return String(id || "").slice(0, 8); }
+function byId(id){ for (var i = 0; i < T.length; i++) if (T[i].id === id) return T[i]; return null; }
+
+/* card in three bands: title (serif line + caps line), body, one diagram */
+function card(o){
+  figN++;
+  var c = h("article", {class: "card " + (o.w || "")});
+  add(c, h("span", {class: "fig", "aria-hidden": "true", text: "fig. " + (figN < 10 ? "0" : "") + figN}));
+  if (o.t1) add(c, h("p", {class: "ct1 type", text: o.t1}));
+  if (o.t2) add(c, h("h3", {class: "ct2", html: accEm(o.t2)}));
+  if (o.body) add(c, h("div", {class: "body", html: [].concat(o.body).map(function(p){ return "<p>" + acc(p) + "</p>"; }).join("")}));
+  add(c, o.diagram);
+  add(c, o.after);
+  return c;
+}
+function empty(strong, rest){ return h("div", {class: "empty", html: "<b>" + esc(strong) + "</b> " + esc(rest)}); }
+
+/* the sentence a person says to their Claude, with a copy button */
+function say(sentence, opts){
+  opts = opts || {};
+  var shown = esc(sentence).replace(/&lt;(.+?)&gt;/g, "<i>&lt;$1&gt;</i>");
+  var btn = h("button", {type: "button", "aria-label": "Copy the sentence: " + sentence, text: "Copy"});
+  btn.addEventListener("click", function(){ copy(sentence); });
+  return h("div", {class: "say"},
+    h("span", {class: "who", text: opts.who || "Tell your Claude:"}),
+    h("q", {html: shown}),
+    opts.daniel ? h("span", {class: "dan", title: "Daniel approves this change", text: "Needs Daniel"}) : null,
+    btn);
+}
+function copy(t){
+  function done(){ toast("Copied. Paste it to your Claude."); }
+  function fallback(){
+    var ta = h("textarea", {style: "position:fixed;left:-9999px"}); ta.value = t;
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) { toast("Select the sentence and copy it by hand."); }
+    ta.remove();
+  }
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, fallback);
+  else fallback();
+}
+var toastT;
+function toast(m){ var el = document.getElementById("toast"); el.textContent = m; el.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(function(){ el.classList.remove("show"); }, 1800); }
+
+function screenHead(id, t1, t2, lede){
+  var sec = document.getElementById(id);
+  add(sec, h("div", {class: "head"},
+    h("p", {class: "t1 type", text: t1}),
+    h("h2", {class: "t2", html: accEm(t2)}),
+    lede ? h("p", {class: "lede", html: acc(lede)}) : null));
+  var g = h("div", {class: "grid"}); add(sec, g); return g;
+}
+function barRow(k, frac, val, opts){
+  opts = opts || {};
+  var b = h("div", {class: "bar", role: "img", "aria-label": k + ": " + val});
+  add(b, h("i", {class: opts.cls || "", style: "width:" + Math.max(0, Math.min(1, frac)) * 100 + "%"}));
+  if (num(opts.lim)) add(b, h("span", {class: "lim", style: "left:calc(" + Math.min(1, opts.lim) * 100 + "% - 1px)"}));
+  return h("div", {class: "row"}, h("span", {class: "k", title: k, text: k}), b, h("span", {class: "v dec", text: val}));
+}
+function legend(items){ return h("div", {class: "legend"}, items.map(function(x){ return h("span", null, h("i", {class: x[0]}), x[1]); })); }
+
+/* line chart: book vs index fund, as % return since start */
+function equityChart(entries, height){
+  var W = 720, H = height || 260, pl = 46, pr = 14, pt = 12, pb = 28;
+  var book = entries.map(function(e){ return num(e.equity) ? e.equity - 1 : null; });
+  var bench = entries.map(function(e){ return num(e.bench_equity) ? e.bench_equity - 1 : null; });
+  var all = book.concat(bench).filter(num); all.push(0);
+  var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+  var pad = (hi - lo) * .12 || .01; lo -= pad; hi += pad;
+  var n = entries.length;
+  function X(i){ return pl + (n < 2 ? 0 : i / (n - 1)) * (W - pl - pr); }
+  function Y(v){ return pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb); }
+  function path(arr){ var d = "", pen = false;
+    arr.forEach(function(v, i){ if (!num(v)) { pen = false; return; } d += (pen ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); pen = true; });
+    return d; }
+  var svg = s("svg", {class: "chart", viewBox: "0 0 " + W + " " + H, role: "img",
+    "aria-label": "Return since start: paper book " + spct(book[n - 1]) + ", index fund " + spct(bench[n - 1])});
+  var step = niceStep((hi - lo) / 4);
+  for (var v = Math.ceil(lo / step) * step; v <= hi; v += step){
+    svg.appendChild(s("line", {class: Math.abs(v) < 1e-9 ? "zero" : "axis", x1: pl, x2: W - pr, y1: Y(v), y2: Y(v), "stroke-dasharray": Math.abs(v) < 1e-9 ? "" : "2 4"}));
+    svg.appendChild(s("text", {x: pl - 8, y: Y(v) + 4, "text-anchor": "end"}, spct(v, step < .01 ? 1 : 0)));
+  }
+  entries.forEach(function(e, i){ if (e.status !== "ok") svg.appendChild(s("rect", {class: "mark", x: X(i) - 2, y: H - pb + 4, width: 4, height: 6})); });
+  svg.appendChild(s("path", {class: "bench", d: path(bench)}));
+  svg.appendChild(s("path", {class: "book", d: path(book)}));
+  if (n){
+    svg.appendChild(s("text", {x: pl, y: H - 4}, dt(entries[0].day)));
+    svg.appendChild(s("text", {x: W - pr, y: H - 4, "text-anchor": "end"}, dt(entries[n - 1].day)));
+  }
+  return svg;
+}
+function niceStep(raw){ var p = Math.pow(10, Math.floor(Math.log10(raw || .01))); var m = raw / p;
+  return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
+
+/* ---------- derived ---------- */
+var last = L.length ? L[L.length - 1] : null;
+var paused = !!(F && F.run && F.run.paused);
+var killed = !!((F && F.safety && F.safety.kill) || (last && last.status === "killed"));
+var vaultOpen = !!(F && F.vault && F.vault.opened);
+var chain = D.chain || {ok: true, n: 0, per_day: []};
+var passed = T.filter(function(t){ return t.passed; });
+
+/* header chips */
+(function(){
+  var box = document.getElementById("state-chips");
+  function chip(on, label, bad){ return h("span", {class: "chip" + (bad ? " bad" : on ? " on" : "")}, h("i", {class: "dot"}), label); }
+  if (!F) add(box, chip(false, "No control file"));
+  else {
+    add(box, killed ? chip(false, "Stopped (kill switch)", true) : chip(!paused, paused ? "Daily run paused" : "Daily run on"));
+  }
+  if (L.length) add(box, chain.ok ? chip(true, "Record intact") : chip(false, "Record broken", true));
+  document.getElementById("built").textContent = "Built " + (D.built_at || "?");
+  if (D.source === "fixture") add(document.getElementById("practice"), h("div", {class: "practice", html:
+    "<b>Practice data.</b> Everything on this page is made up so the screens can be built before the real results exist."}));
+})();
+
+/* ---------- 01 Today ---------- */
+(function(){
+  var r = last ? last.equity - 1 : null, rb = last ? last.bench_equity - 1 : null;
+  var ahead = num(r) && num(rb) ? r - rb : null;
+  var lede = last
+    ? "Last entry " + dt(last.day, true) + ". Since " + dt(L[0].day) + " the paper book is " + spct(r) + " and the index fund is " + spct(rb) + ": **" + (ahead >= 0 ? spts(ahead).slice(1) + " ahead" : spts(-ahead).slice(1) + " behind") + "**."
+    : "Nothing has run yet. The first ledger day appears here **after the first daily run**.";
+  var g = screenHead("today", "what it holds, and", "what it trades **tomorrow**", lede);
+
+  var stateBody, stateSay;
+  if (!F) { stateBody = "No control file found, so the page cannot tell whether the daily run is on."; }
+  else if (killed) { stateBody = "The kill switch is on. **Everything is stopped**; see Safety for the exit order list."; stateSay = say("Turn the kill switch off and resume the daily run"); }
+  else if (paused) { stateBody = "The daily run is **paused**. Each trading day gets a \"paused\" entry and no trades."; stateSay = say("Resume the daily run"); }
+  else { stateBody = "The daily run is **on**. After each PSE close it writes one ledger day and the trades for the next open."; stateSay = say("Pause the daily run"); }
+  var st = h("div", {class: "rows"},
+    h("div", {class: "row"}, h("span", {class: "k", text: "Daily run"}), h("span", null, h("span", {class: "st" + (!paused && !killed ? " ok" : killed ? " killed" : ""), text: killed ? "stopped" : paused ? "paused" : "on"})), h("span")),
+    h("div", {class: "row"}, h("span", {class: "k", text: "Last day"}), h("span", {text: last ? dt(last.day, true) + ", " + last.status : "none yet"}), h("span")),
+    h("div", {class: "row"}, h("span", {class: "k", text: "Record"}), h("span", {text: L.length ? (chain.ok ? "intact, " + chain.n + " days" : "broken at " + dt(chain.broken_at)) : "empty"}), h("span")));
+  add(g, card({w: "w5", t1: "is it running?", t2: killed ? "**Stopped**" : paused ? "**Paused**" : "Running", body: stateBody, diagram: st, after: stateSay}));
+
+  if (!last) {
+    add(g, card({w: "w7", t1: "ahead of the index fund?", t2: "No days **yet**", diagram: empty("Empty ledger.", "When the daily job runs, this card compares the paper book with FMETF, the index fund you could buy instead.")}));
+    return;
+  }
+  var mx = Math.max(Math.abs(r), Math.abs(rb), .001);
+  var cmp = h("div", null,
+    h("div", {class: "rows"},
+      barRow("Paper book", Math.abs(r) / mx, spct(r), {cls: r < 0 ? "grey" : ""}),
+      barRow("Index fund", Math.abs(rb) / mx, spct(rb), {cls: "grey"})),
+    h("div", {style: "margin-top:16px"}, equityChart(L, 170)),
+    legend([["line a", "Paper book"], ["line", "Index fund (FMETF)"]]),
+    h("p", {class: "gloss", text: "Return since the first ledger day, after fees and estimated trading costs. Bar length is the size of the gain or loss."}));
+  add(g, card({w: "w7", t1: "ahead of the index fund?", t2: ahead >= 0 ? "**Ahead** by " + spts(ahead).slice(1) : "**Behind** by " + spts(-ahead).slice(1),
+    body: "The book is compared with FMETF every day, because **buying the index fund** is the simple thing we must beat.", diagram: cmp}));
+
+  var pos = (last.positions || []).slice().sort(function(a, b){ return (b.weight || 0) - (a.weight || 0); });
+  var maxW = F && F.portfolio ? F.portfolio.max_weight : null;
+  var held = pos.length ? h("div", null, h("div", {class: "rows", style: "--vw:9.2em"},
+      pos.map(function(p){ return barRow(p.symbol, (p.weight || 0) / Math.max(maxW || .15, .15), pct(p.weight) + " · " + (p.shares || 0).toLocaleString() + " sh", {lim: maxW ? 1 : null}); }),
+      (function(){ var c = 1 - pos.reduce(function(a, p){ return a + (p.weight || 0); }, 0);
+        return c > 0.0005 ? barRow("Cash", c / Math.max(maxW || .15, .15), pct(c), {cls: "grey"}) : null; })()),
+      legend([["a", "Share of the book"], ["lim", "Cap per stock (" + pct(maxW, 0) + ")"]]),
+      h("p", {class: "gloss", text: "Weight is the share of the paper book in that stock; sh is the number of shares, in whole board lots."}))
+    : empty("Holding nothing.", "With an empty book the plan is to hold the index fund.");
+  add(g, card({w: "w7", t1: "what it holds", t2: pos.length + " **stocks** at the close", body: "Holdings after " + dt(last.day, true) + ". No stock may be more than **" + pct(maxW, 0) + " of the book**.", diagram: held}));
+
+  var ords = last.orders || [];
+  var ot = ords.length ? h("table", {class: "tbl"},
+      h("thead", null, h("tr", null, h("th", {text: "Side"}), h("th", {text: "Stock"}), h("th", {class: "r", text: "Shares"}))),
+      h("tbody", null, ords.map(function(o){ return h("tr", null, h("td", null, h("span", {class: "side " + o.side, text: o.side})), h("td", {text: o.symbol}), h("td", {class: "r", text: (o.shares || 0).toLocaleString()})); })))
+    : empty("No trades planned.", "It only trades on rebalance days (every " + (F && F.portfolio ? F.portfolio.rebalance_every : 21) + " trading days) or when the book changes.");
+  add(g, card({w: "w5", t1: "tomorrow at the open", t2: ords.length + " **orders**",
+    body: ords.length ? "Paper orders for the next open. **Nothing is sent to a broker**; this is a paper portfolio." : "Quiet day.", diagram: ot}));
+})();
+
+/* ---------- 02 Ledger ---------- */
+(function(){
+  var lede = L.length
+    ? L.length + " trading days logged since " + dt(L[0].day) + ". Each day carries the fingerprint of the day before, so " + (chain.ok ? "**the record is intact**." : "**the record is broken** at " + dt(chain.broken_at) + ".")
+    : "The ledger is empty. One file per trading day appears here **after the first daily run**.";
+  var g = screenHead("ledger", "every day since the start,", "is the record **intact**?", lede);
+  if (!L.length) { add(g, card({w: "w12", t1: "nothing yet", t2: "Empty **ledger**", diagram: empty("No ledger files found.", "This screen will show one row per trading day, the running result against the index fund, and whether the chain of fingerprints is unbroken.")})); return; }
+
+  var dots = h("div", {class: "dots", role: "img", "aria-label": chain.ok ? "All days check out" : "Chain broken at " + chain.broken_at},
+    L.map(function(e, i){ var ok = chain.per_day ? chain.per_day[i] !== false : true;
+      return h("i", {class: !ok ? "bad" : e.status === "ok" ? "a" : "o", title: e.day + ": " + (ok ? e.status : "does not check out")}); }));
+  var recheck = h("p", {class: "gloss", style: "margin-top:10px"});
+  var chainCard = card({w: "w5", t1: chain.ok ? "fingerprints match" : "a fingerprint does not match",
+    t2: chain.ok ? "Record **intact**" : "Record **broken**",
+    body: chain.ok
+      ? "Every day stores a **fingerprint (hash)** of the day before. Editing any past day would break every day after it."
+      : "Broken at **" + dt(chain.broken_at) + "**: " + (chain.reason || "unknown") + ". Tell Daniel; nobody should edit past days.",
+    diagram: h("div", null, dots, legend([["a", "Normal day"], ["o", "Paused or missed day"]].concat(chain.ok ? [] : [["bad", "Does not check out"]])), recheck)});
+  add(g, chainCard);
+  browserRecheck(recheck);
+
+  var r = last.equity - 1, rb = last.bench_equity - 1;
+  add(g, card({w: "w7", t1: "how it has done", t2: "Book vs **index fund**",
+    body: "Paper book " + spct(r) + ", index fund " + spct(rb) + " since " + dt(L[0].day) + ". Grey ticks under the axis mark **paused or missed days**.",
+    diagram: h("div", null, equityChart(L, 260), legend([["line a", "Paper book"], ["line", "Index fund (FMETF)"], ["", "Paused or missed day"]]))}));
+
+  var rows = [];
+  for (var i = L.length - 1; i >= 0; i--){
+    var e = L[i], p = i > 0 ? L[i - 1] : null;
+    var dr = p && num(e.equity) && num(p.equity) ? e.equity / p.equity - 1 : (num(e.equity) ? e.equity - 1 : null);
+    var db = p && num(e.bench_equity) && num(p.bench_equity) ? e.bench_equity / p.bench_equity - 1 : (num(e.bench_equity) ? e.bench_equity - 1 : null);
+    var ok = chain.per_day ? chain.per_day[i] !== false : true;
+    rows.push(h("tr", null,
+      h("td", null, dt(e.day, true), e.note ? h("div", {class: "note", text: e.note}) : null),
+      h("td", null, h("span", {class: "st " + e.status, text: e.status})),
+      h("td", {class: "r " + (dr > 0 ? "pos" : ""), text: spct(dr, 2)}),
+      h("td", {class: "r", text: spct(db, 2)}),
+      h("td", {class: "r hide-s", text: String((e.orders || []).length)}),
+      h("td", {class: "hide-s"}, h("span", {class: "hash", title: e.hash, text: short(e.hash)}), ok ? null : h("span", {class: "st killed", text: "bad", style: "margin-left:6px"}))));
+  }
+  add(g, card({w: "w12", t1: "day by day", t2: "The **ledger**",
+    body: "Newest first. Book and index columns are that day's change. This screen has no controls: **the past is read only by design**.",
+    diagram: h("div", {class: "scroll"}, h("table", {class: "tbl"},
+      h("thead", null, h("tr", null, h("th", {text: "Day"}), h("th", {text: "Status"}), h("th", {class: "r", text: "Book"}), h("th", {class: "r", text: "Index"}), h("th", {class: "r hide-s", text: "Orders"}), h("th", {class: "hide-s", text: "Fingerprint"}))),
+      h("tbody", null, rows)))}));
+})();
+
+/* second, independent check in the browser: recompute each fingerprint */
+function browserRecheck(out){
+  /* fingerprints were recomputed from the full files when the page was built (the files hold
+     values this page must not show); here the browser re-checks that each day links to the last */
+  var bad = 0;
+  for (var i = 1; i < L.length; i++) if (L[i].prev_hash !== L[i - 1].hash) bad++;
+  out.textContent = "Fingerprints recomputed from the ledger files when this page was built. Links re-checked in this browser: " +
+    (bad ? bad + " day" + (bad === 1 ? "" : "s") + " do not link to the day before." : "every day links to the day before.");
+}
+
+/* ---------- 03 Research ---------- */
+(function(){
+  var fams = D.families || [];
+  var lede = T.length
+    ? T.length + " strategy versions tested across " + fams.length + " families. **" + passed.length + " passed every check**; the rest are kept, because every try counts toward the luck correction."
+    : "No trials yet. Each tested strategy version will appear here **with its verdict**.";
+  var g = screenHead("research", "how many ideas we tried,", "which ones **survived**", lede);
+  var runSay = h("div", {class: "says"}, say("Start a search run"), say("Start a search run on the <family> family"));
+  if (!T.length) {
+    add(g, card({w: "w12", t1: "nothing tested yet", t2: "Empty **registry**", diagram: empty("No trial files found.", "The court writes one file per tested version into the trials folder. When it has run, this screen shows how many were tried, which families passed and why the others died."), after: runSay}));
+  } else {
+    var dots = h("div", {class: "dots", role: "img", "aria-label": T.length + " trials, " + passed.length + " passed"},
+      T.slice().sort(function(a, b){ return (b.passed - a.passed) || (a.family < b.family ? -1 : 1); })
+        .map(function(t){ return h("i", {class: t.passed ? "a" : "", title: t.name + (t.passed ? " (passed)" : "")}); }));
+    add(g, card({w: "w5", t1: "every try, one square", t2: T.length + " tried, **" + passed.length + "** passed",
+      body: "More tries make a lucky fluke more likely, so **the bar rises with every try**. That is why failures are never deleted.",
+      diagram: h("div", null, dots, legend([["a", "Passed"], ["", "Failed"]])), after: runSay}));
+
+    var mx = Math.max.apply(null, fams.map(function(f){ return f.passed + f.failed; }));
+    var famRows = h("div", {class: "rows"}, fams.map(function(f){
+      var n = f.passed + f.failed;
+      var b = h("div", {class: "bar", role: "img", "aria-label": fam(f.family) + ": " + f.passed + " passed of " + n},
+        h("i", {style: "width:" + f.passed / mx * 100 + "%"}),
+        h("i", {class: "grey", style: "left:" + f.passed / mx * 100 + "%;width:" + f.failed / mx * 100 + "%"}));
+      return h("div", {class: "row"}, h("span", {class: "k", text: fam(f.family)}), b, h("span", {class: "v", text: f.passed + " / " + n}));
+    }));
+    var best = fams.filter(function(f){ return f.passed; }).map(function(f){ return fam(f.family); });
+    add(g, card({w: "w7", t1: "by family", t2: "Which families **passed**",
+      body: best.length ? "Survivors came from **" + best.join(", ") + "**. A family is one kind of idea, tried with different settings." : "**No family has a survivor yet.** A family is one kind of idea, tried with different settings.",
+      diagram: h("div", null, famRows, legend([["a", "Passed"], ["", "Failed"]]))}));
+
+    var rs = (D.reasons || []).filter(function(r){ return r.count; });
+    var fails = T.length - passed.length;
+    var rmx = Math.max.apply(null, rs.map(function(r){ return r.count; }).concat([1]));
+    var top = rs.slice().sort(function(a, b){ return b.count - a.count; })[0];
+    add(g, card({w: "w7", t1: "and why the rest died", t2: "Causes of **death**",
+      body: fails ? fails + " versions failed. The most common cause: **" + (top ? top.label.toLowerCase() : "none") + "**. One version can fail several checks." : "Nothing has failed yet.",
+      diagram: h("div", {class: "rows", style: "--kw:minmax(96px,170px)"}, rs.map(function(r){
+        return h("div", null, barRow(r.label, r.count / rmx, r.count + " of " + fails, {cls: "grey"}), h("div", {class: "gloss", style: "margin:2px 0 4px", text: r.gloss}));
+      }))}));
+
+    var vs = F && F.vault;
+    add(g, card({w: "w5", t1: "the last clean test", t2: vaultOpen ? "Sealed data **opened**" : "Sealed data **locked**",
+      body: vaultOpen ? "Data from 1 Jan 2023 on has been opened. It was the one-time final exam; **it cannot be sealed again**."
+        : "Data from 1 Jan 2023 on is locked in code. It is opened **once**, after the search is frozen, as a final exam nobody has peeked at.",
+      diagram: h("div", {class: "rows", style: "--vw:8.5em"},
+        barRow("Research years", 1, "2009 to 2022", {cls: "grey"}),
+        barRow("Sealed years", 4 / 17.4, vaultOpen ? "opened" : "2023 on, locked")),
+      after: vaultOpen ? null : say("Open the sealed data", {daniel: true})}));
+
+    var ranked = T.slice().sort(function(a, b){ return (b.v.deflated_sharpe_p || 0) - (a.v.deflated_sharpe_p || 0); }).slice(0, 10);
+    add(g, card({w: "w12", t1: "the ten best scores", t2: "Closest to **real**",
+      body: "Ranked by the score after correcting for luck. To pass, a version needs **95% or more** there and must clear every other check.",
+      diagram: h("div", null, h("div", {class: "scroll"}, h("table", {class: "tbl"},
+        h("thead", null, h("tr", null, h("th", {text: "Version"}), h("th", {text: "Score after luck"}), h("th", {class: "r", text: "Gain vs index"}), h("th", {class: "r hide-s", text: "Worst fall"}), h("th", {class: "r hide-s", text: "Fooled itself"}), h("th", {class: "hide-s", text: "Verdict"}))),
+        h("tbody", null, ranked.map(function(t){
+          var v = t.v;
+          return h("tr", null,
+            h("td", null, h("div", {text: t.name}), h("div", {class: "note", text: fam(t.family) + " · " + short(t.id)})),
+            h("td", {style: "min-width:84px"}, h("div", {class: "bar", role: "img", "aria-label": "score " + pct(v.deflated_sharpe_p, 0)}, h("i", {class: t.passed ? "" : "grey", style: "width:" + (v.deflated_sharpe_p || 0) * 100 + "%"}), h("span", {class: "lim", style: "left:calc(95% - 1px)"})), h("div", {class: "note", text: pct(v.deflated_sharpe_p, 0)})),
+            h("td", {class: "r " + (v.ann_excess > 0 ? "pos" : ""), text: spct(v.ann_excess)}),
+            h("td", {class: "r hide-s", text: pct(v.max_drawdown, 0)}),
+            h("td", {class: "r hide-s", text: v.pbo == null ? "n/a" : pct(v.pbo, 0)}),
+            h("td", {class: "hide-s"}, h("span", {class: "st" + (t.passed ? " ok" : ""), text: t.passed ? "passed" : "failed"})));
+        })))),
+        legend([["a", "Score after luck (passed)"], ["lim", "Pass line, 95%"]]))}));
+  }
+
+  add(g, card({w: "w12", t1: "words on this page", t2: "What the **numbers** mean",
+    diagram: h("dl", {class: "terms"}, [
+      ["Score after luck", "Deflated Sharpe: the chance the strategy really beats the index fund, after correcting for how many versions we tried. Pass line 95%."],
+      ["Fooled itself", "PBO, probability of backtest overfitting: the chance the search picked a winner that only looked good by luck. Must be under 50%."],
+      ["Yearly gain vs index", "Average gain per year over FMETF, after fees and estimated trading costs."],
+      ["Sharpe", "Gain per unit of bumpiness. Higher is smoother."],
+      ["Worst fall", "Max drawdown: the biggest drop from a high point before recovering."],
+      ["Time slices", "The test years are cut into 4 slices; a pass needs a gain over the index fund in at least 3."],
+      ["Big-stock test", "It must still work using only stocks that trade PHP 5 million or more a day."],
+      ["Peeked at the future", "The look-ahead test failed: the strategy used data it could not have had that day."]
+    ].map(function(x){ return [h("dt", {text: x[0]}), h("dd", {text: x[1]})]; }))}));
+})();
+
+/* ---------- 04 Ideas ---------- */
+(function(){
+  var ORDER = ["proposed", "approved", "running", "passed", "dead"];
+  var GLOSS = {proposed: "waiting for a yes", approved: "yes, waiting to be coded", running: "being tested", passed: "survived every check", dead: "failed, kept on file"};
+  var by = {}; ORDER.forEach(function(k){ by[k] = []; });
+  IDEAS.forEach(function(i){ (by[i.status] || (by[i.status] = [])).push(i); });
+  var waiting = by.proposed.length;
+  var lede = IDEAS.length
+    ? IDEAS.length + " ideas on file. " + (waiting ? "**" + waiting + " waiting** for a yes or no." : "**None waiting** for a decision.") + " Anyone can add one in plain words."
+    : "No ideas yet. **Say one in plain words** and your Claude files it.";
+  var g = screenHead("ideas", "waiting, running, passed, dead:", "where each **idea** is", lede);
+
+  var pipe = h("div", {class: "pipe"}, ORDER.map(function(k){
+    return h("div", {class: by[k].length ? "on" : ""}, h("div", {class: "lab", text: k}),
+      h("div", {class: "dots"}, by[k].map(function(){ return h("i", {class: k === "dead" ? "" : "a"}); })),
+      h("div", {class: "gloss", style: "margin-top:8px", text: GLOSS[k]}));
+  }));
+  add(g, card({w: "w12", t1: "the queue", t2: "Ideas by **stage**",
+    body: "An idea is written down **before** it is tested, and a result never rewrites it. Dead ideas stay: they count toward the luck correction.",
+    diagram: pipe, after: say("Submit an idea: <your idea in one sentence>")}));
+  if (!IDEAS.length) { add(g, card({w: "w12", t1: "empty queue", t2: "No **ideas** yet", diagram: empty("No idea files found.", "Ideas live in control/ideas/, one file each.")})); return; }
+
+  ORDER.concat(Object.keys(by).filter(function(k){ return ORDER.indexOf(k) < 0; })).forEach(function(k){
+    by[k].forEach(function(i){
+      var trials = (i.trials || []).map(byId);
+      var found = trials.filter(Boolean);
+      var tdots = (i.trials || []).length ? h("div", null,
+          h("div", {class: "dots"}, trials.map(function(t){ return h("i", {class: t ? (t.passed ? "a" : "") : "o", title: t ? t.name : "trial not found"}); })),
+          h("div", {class: "gloss", style: "margin-top:6px", text: found.length + " version" + (found.length === 1 ? "" : "s") + " tested, " + found.filter(function(t){ return t.passed; }).length + " passed" + (found.length < i.trials.length ? "; " + (i.trials.length - found.length) + " not in the registry here" : "")}))
+        : h("div", {class: "gloss", text: k === "proposed" || k === "approved" ? "Not tested yet." : "No trials linked."});
+      var says = [];
+      var tt = "‘" + i.title + "’";
+      if (k === "proposed") { says.push(say("Approve the idea " + tt)); says.push(say("Reject the idea " + tt)); }
+      if (k === "approved") says.push(say("Start testing the idea " + tt));
+      if (k === "passed") says.push(say("Add the passed version of " + tt + " to the book", {daniel: true}));
+      var paras = String(i.body || "").split(/\n\s*\n/).filter(Boolean);
+      add(g, card({w: "w6 idea", t1: k + (i.from ? ", from " + cap(i.from) : ""), t2: i.title,
+        body: paras.map(function(p, n){ return p.replace(/\*/g, ""); }),
+        diagram: h("div", null, i.family ? h("div", {class: "gloss", style: "margin-bottom:6px", text: "Family: " + fam(i.family)}) : null, tdots),
+        after: says.length ? h("div", {class: "says"}, says) : null}));
+    });
+  });
+})();
+
+/* ---------- 05 Book ---------- */
+(function(){
+  var B = D.book || {strategies: [], ledger_book: []};
+  var st = B.strategies || [];
+  var lede = st.length
+    ? st.length + " passed strateg" + (st.length === 1 ? "y" : "ies") + " in the paper portfolio. Sizing is code: **equal risk across families**, then a volatility target."
+    : "The book is empty, so the paper portfolio **holds the index fund (FMETF)**.";
+  var g = screenHead("book", "the paper portfolio,", "which strategies, **how much**", lede);
+  var COL = ["var(--acc-fill)", "var(--ink)", "var(--mute)", "var(--faint)"];
+  if (!F) add(g, card({w: "w12", t1: "no control file", t2: "Book **unknown**", diagram: empty("control/factory.toml not found.", "The book is the list of strategies in that file.")}));
+  else if (!st.length) add(g, card({w: "w12", t1: "nothing promoted yet", t2: "Holding the **index fund**", body: "A strategy enters the book only after it passes every check and **Daniel approves** it.",
+    diagram: h("div", {class: "stack", role: "img", "aria-label": "100% index fund"}, h("i", {style: "width:100%;background:var(--faint)"}))}));
+  else {
+    var stack = h("div", {class: "stack", role: "img", "aria-label": "Risk share per strategy"}, st.map(function(b, n){
+      return h("i", {title: (b.name || b.trial_id) + ": " + pct(b.share, 0), style: "width:" + (b.share || 0) * 100 + "%;background:" + COL[n % COL.length]}); }));
+    add(g, card({w: "w12", t1: "in the book now", t2: st.length + " **strategies**",
+      body: "Each bar is a strategy's **share of the risk budget**, not of the cash: calmer strategies get more cash for the same risk.",
+      diagram: h("div", null, stack, h("div", {class: "rows", style: "margin-top:16px;gap:18px"}, st.map(function(b, n){
+          var v = b.v || {};
+          return h("div", null,
+            h("div", {class: "srow"}, h("span", {class: "k"}, h("i", {"aria-hidden": "true", style: "display:inline-block;width:10px;height:10px;margin-right:8px;background:" + COL[n % COL.length]}), b.found ? b.name : short(b.trial_id)), h("span", {class: "dec", text: num(b.share) ? pct(b.share, 0) + " of risk" : "?"})),
+            h("div", {class: "gloss", text: b.found ? fam(b.family) + " · score after luck " + pct(v.deflated_sharpe_p, 0) + " · yearly gain vs index " + spct(v.ann_excess) : "Trial not found in the registry on this build."}),
+            say("Remove " + (b.name || b.trial_id) + " (" + short(b.trial_id) + ") from the book", {daniel: true}));
+        })), B.mismatch ? h("p", {class: "gloss", style: "margin-top:12px", text: "The control file and the last ledger day list different strategies. The change takes effect at the next daily run."}) : null)}));
+  }
+  var inBook = {}; st.forEach(function(b){ inBook[b.trial_id] = 1; });
+  var cand = passed.filter(function(t){ return !inBook[t.id]; });
+  add(g, card({w: "w12", t1: "passed, not in the book", t2: cand.length + " **candidates**",
+    body: cand.length ? "These passed every check. Adding one changes real decisions, so **only Daniel approves it**." : "No passed strategy is waiting. New survivors appear here after a search run.",
+    diagram: cand.length ? h("div", {class: "rows"}, cand.map(function(t){
+      return h("div", null,
+        h("div", {class: "srow"}, h("span", {class: "k", text: t.name}), h("span", {class: "hash", text: short(t.id)})),
+        h("div", {class: "gloss", text: fam(t.family) + " · score after luck " + pct(t.v.deflated_sharpe_p, 0) + " · yearly gain vs index " + spct(t.v.ann_excess) + " · worst fall " + pct(t.v.max_drawdown, 0)}),
+        say("Add " + t.name + " (" + short(t.id) + ") to the book", {daniel: true}));
+    })) : null}));
+})();
+
+/* ---------- 06 Safety ---------- */
+(function(){
+  var S = D.safety || {};
+  var checks = [];
+  function gauge(label, now, lim, gloss, extra){
+    var ok = !(num(now) && num(lim) && now >= lim);
+    checks.push(ok);
+    var scale = Math.max(lim || 0, now || 0) * 1.25 || 1;
+    return h("div", {style: "margin-bottom:14px"},
+      barRow(label, num(now) ? now / scale : 0, num(now) ? pct(now) + " of " + pct(lim, 0) : "no data", {lim: num(lim) ? lim / scale : null, cls: ok ? "" : "bad"}),
+      h("div", {class: "gloss", style: "margin-top:3px", text: gloss + (extra || "")}));
+  }
+  var dd = S.drawdown, gap = S.gap;
+  var gauges = h("div", {style: "--vw:8.5em"},
+    gauge("Fall from peak", dd ? dd.now : null, S.max_drawdown, "How far the book is below its best day.", dd ? " Worst so far: " + pct(dd.worst) + "." : ""),
+    gauge("Behind index", gap ? gap.shortfall : null, S.max_gap, gap ? "How far the book trails FMETF over the last " + (gap.full ? "6 months" : gap.days + " trading days (less than 6 months of history)") + "." : "Needs at least two ledger days.", ""),
+    gauge("Biggest stock", S.max_weight_now, S.max_weight_limit, "Largest single holding as a share of the book."),
+    legend([["a", "Now"], ["lim", "Limit"]]));
+  var allOk = checks.every(Boolean);
+  var noData = !L.length;
+  var lede = noData ? "No ledger days yet, so there is **nothing to measure**. " + (F ? "The limits below are already set." : "No control file either, so no limits are set.")
+    : allOk ? "All limits respected on " + dt(last.day, true) + ". If one is crossed, the daily job **sets the kill switch itself**."
+    : "A limit has been crossed. The daily job **sets the kill switch** and the exit list below applies.";
+  var g = screenHead("safety", "the limits, checked daily:", "are we **inside** them?", lede);
+  add(g, card({w: "w7", t1: "limits", t2: noData ? "Nothing to **measure**" : allOk ? "All **inside**" : "Limit **crossed**", body: "The bar is where we are now; the line is the limit set in the control file. **Crossing a line stops everything.**", diagram: gauges,
+    after: say("Change the drawdown limit to <number>%", {daniel: true})}));
+
+  function sw(label, state, on, gloss){ return h("div", {style: "margin-bottom:12px"}, h("div", {class: "srow"}, h("span", {class: "k", text: label}), h("span", {class: "st" + (on === "bad" ? " killed" : on ? " ok" : ""), text: state})), h("div", {class: "gloss", text: gloss})); }
+  add(g, card({w: "w5", t1: "switches", t2: "What is **on**",
+    body: "Paper money only. Real money is a separate step that **only Daniel can approve**.",
+    diagram: h("div", null,
+      sw("Daily run", !F ? "unknown" : paused ? "paused" : "on", !paused && !!F, "writes one ledger day per trading day"),
+      sw("Kill switch", killed ? "ON" : "off", killed ? "bad" : false, "stops everything, exits to the index fund"),
+      sw("Sealed data", vaultOpen ? "opened" : "locked", false, "2023 on, the one-time final exam"),
+      sw("Real money", "off", false, "no broker is connected"),
+      sw("Record", L.length ? (chain.ok ? "intact" : "broken") : "empty", L.length ? (chain.ok ? true : "bad") : false, "fingerprint chain of the ledger")),
+    after: h("div", {class: "says"}, paused ? say("Resume the daily run") : say("Pause the daily run"), say("Start using real money", {daniel: true}))}));
+
+  var pos = last ? (last.positions || []) : [];
+  var exit = pos.length ? h("table", {class: "tbl"},
+      h("thead", null, h("tr", null, h("th", {text: "Side"}), h("th", {text: "Stock"}), h("th", {class: "r", text: "Shares"}))),
+      h("tbody", null, pos.map(function(p){ return h("tr", null, h("td", null, h("span", {class: "side sell", text: "sell"})), h("td", {text: p.symbol}), h("td", {class: "r", text: (p.shares || 0).toLocaleString()})); }),
+        h("tr", null, h("td", null, h("span", {class: "side buy", text: "buy"})), h("td", {text: "FMETF"}), h("td", {class: "r", text: "with all proceeds"}))))
+    : empty("Nothing to sell.", "The book holds no stocks, so the exit is already the index fund.");
+  add(g, card({w: "w12", t1: killed ? "the kill switch is on" : "if we pull the kill switch", t2: "Go to the **index fund**",
+    body: killed ? "Everything is stopped. These are the **exit orders** for the next open." : "This is what the kill switch would do at the next open: **sell every stock, buy FMETF**. Either person can pull it.",
+    diagram: exit, after: killed ? say("Turn the kill switch off and resume the daily run") : say("Stop everything (kill switch)")}));
+})();
+
+/* ---------- tabs, hash routing ---------- */
+var IDS = ["today", "ledger", "research", "ideas", "book", "safety"];
+var tabs = Array.prototype.slice.call(document.querySelectorAll("nav.tabs button"));
+function show(id, focus){
+  if (IDS.indexOf(id) < 0) id = "today";
+  IDS.forEach(function(k){ document.getElementById(k).classList.toggle("show", k === id); });
+  tabs.forEach(function(b){ var on = b.getAttribute("data-s") === id; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+  animate(document.getElementById(id));
+}
+tabs.forEach(function(b, i){
+  b.addEventListener("click", function(){ location.hash = b.getAttribute("data-s"); });
+  b.addEventListener("keydown", function(e){
+    var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (d) { e.preventDefault(); var n = IDS[(i + d + IDS.length) % IDS.length]; location.hash = n; show(n, true); }
+  });
+});
+window.addEventListener("hashchange", function(){ show(location.hash.slice(1)); });
+
+/* ---------- motion: terminal on twos (12 fps, stepped, no fades) ---------- */
+var GLYPHS = "▓▒░█/\\<>*#";
+var timers = [];
+function animate(root){
+  timers.forEach(clearInterval); timers = [];
+  if (REDUCED) return;
+  root.querySelectorAll(".type").forEach(function(el){
+    var full = el.getAttribute("data-full") || el.textContent; el.setAttribute("data-full", full);
+    var i = 0; el.textContent = "";
+    var id = setInterval(function(){
+      i = Math.min(full.length, i + 2);
+      el.textContent = full.slice(0, i) + (i < full.length ? GLYPHS[(Math.random() * GLYPHS.length) | 0] : "");
+      if (i >= full.length) clearInterval(id);
+    }, 83);
+    timers.push(id);
+  });
+  root.querySelectorAll(".dec").forEach(function(el){
+    var full = el.getAttribute("data-full") || el.textContent; el.setAttribute("data-full", full);
+    var k = 0;
+    var id = setInterval(function(){
+      k++;
+      var out = "";
+      for (var j = 0; j < full.length; j++){
+        var c = full[j];
+        out += j < k - 2 || !/[0-9]/.test(c) ? c : String((Math.random() * 10) | 0);
+      }
+      el.textContent = out;
+      if (k - 2 >= full.length) { el.textContent = full; clearInterval(id); }
+    }, 83);
+    timers.push(id);
+  });
+}
+show(location.hash.slice(1) || "today");
+})();
+</script>
+</body>
+</html>

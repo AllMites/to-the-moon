@@ -1,0 +1,37 @@
+{
+ "trial_id": "768be794de75039b2882d88f16a583004154331b",
+ "family": "lottery",
+ "name": "lottery_10_63",
+ "params": {
+  "max_days": 10,
+  "rebal": 63
+ },
+ "spec": {
+  "top_frac": 0.2,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "min_med_value": 1000000,
+  "max_weight": 0.15,
+  "capital": 500000,
+  "max_adv_frac": 0.05
+ },
+ "start": "2009-08-03",
+ "end": "2022-12-30",
+ "purpose": "research",
+ "idea": "control/ideas/2026-10-22-cheap-lottery-stocks.md",
+ "verdict": {
+  "n_days": 3330,
+  "ann_ret": -0.0026485083274087814,
+  "ann_excess": -0.05555898864855967,
+  "sharpe": 0.29607212697743834,
+  "max_drawdown": 0.2694015437894697,
+  "turnover": 8.79616854277645,
+  "deflated_sharpe_p": 0.34527791683380926,
+  "pbo": 0.211,
+  "subperiods_positive": 3,
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "passed": false
+ },
+ "created_at": "2026-12-01T19:08:00Z"
+}

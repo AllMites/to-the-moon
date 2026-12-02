@@ -1,0 +1,37 @@
+{
+ "trial_id": "6117f9257c8b3db4a3a11b62e92fe3c9b73de8d8",
+ "family": "illiquidity",
+ "name": "illiquidity_126_63",
+ "params": {
+  "window": 126,
+  "rebal": 63
+ },
+ "spec": {
+  "top_frac": 0.2,
+  "min_names": 5,
+  "rebalance_every": 21,
+  "min_med_value": 1000000,
+  "max_weight": 0.15,
+  "capital": 500000,
+  "max_adv_frac": 0.05
+ },
+ "start": "2009-08-03",
+ "end": "2022-12-30",
+ "purpose": "research",
+ "idea": null,
+ "verdict": {
+  "n_days": 3330,
+  "ann_ret": 0.03390233493254994,
+  "ann_excess": 0.01722601224813143,
+  "sharpe": -0.3823122642260043,
+  "max_drawdown": 0.4402651097954924,
+  "turnover": 11.373573434403438,
+  "deflated_sharpe_p": 0.6829556698186462,
+  "pbo": 0.548,
+  "subperiods_positive": 3,
+  "holds_liquid": false,
+  "lookahead_ok": true,
+  "passed": false
+ },
+ "created_at": "2026-11-26T10:08:00Z"
+}
