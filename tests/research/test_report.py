@@ -76,3 +76,17 @@ def test_summary_and_markdown(panel, tmp_path):
     for word in ("Survivors only", "unverified", "placeholders", "stand-in"):
         assert word in text
     assert "### noise" in text and "### planted" in text
+
+
+def test_search_pbo_veto():
+    from ttm.research import report
+    df = report.pl.DataFrame({"trial_id": ["a", "b"], "family": ["x", "x"],
+                              "passed_final": [True, False], "dsr_final": [0.99, 0.1]})
+    orig = report._pbo
+    try:
+        report._pbo = lambda ids, root: 0.7
+        assert report.search_summary(table=df)["survivors"] == 0
+        report._pbo = lambda ids, root: 0.2
+        assert report.search_summary(table=df)["survivors"] == 1
+    finally:
+        report._pbo = orig

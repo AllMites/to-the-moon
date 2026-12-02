@@ -126,10 +126,14 @@ def search_summary(root=None, *, days: Sequence[date] | None = None,
     df = final_table(root, days=days) if table is None else table
     ids = df["trial_id"].to_list()
     by_fam = {f: g for (f,), g in df.group_by("family", maintain_order=True)}
+    passed = int(df["passed_final"].sum()) if df.height else 0
+    pbo = _pbo(ids, root) if len(ids) >= 2 else None
     return {
         "trials": df.height,
-        "passed_final": int(df["passed_final"].sum()) if df.height else 0,
-        "pbo": _pbo(ids, root) if len(ids) >= 2 else None,
+        "passed_final": passed,
+        "pbo": pbo,
+        # PRD pass rule: a search whose PBO is 0.5 or more (or unknown) has no survivors.
+        "survivors": passed if pbo is not None and pbo < 0.5 else 0,
         "best_dsr_final": float(df["dsr_final"].max()) if df.height else None,
         "per_family": {f: g.height for f, g in sorted(by_fam.items())},
         "pbo_by_family": {f: (_pbo(g["trial_id"].to_list(), root) if g.height >= 2 else None)
@@ -186,12 +190,15 @@ def _family_table(g: pl.DataFrame) -> list[str]:
 def render(root=None, *, days: Sequence[date] | None = None) -> str:
     df = final_table(root, days=days)
     s = search_summary(root, days=days, table=df)
-    n, k = s["trials"], s["passed_final"]
+    n, k = s["trials"], s["survivors"]
     singles = df.filter(pl.col("family") != "combo")
     combos = df.filter(pl.col("family") == "combo")
     fams = sorted(singles["family"].unique().to_list())
-    head = (f"Nothing passed: 0 of {n} tested strategy ideas survived the court." if k == 0
-            else f"{k} of {n} tested strategy ideas survived the court.")
+    vetoed = s["passed_final"] > 0 and k == 0
+    head = (f"{k} of {n} tested strategy ideas survived the court." if k
+            else f"Nothing passed: 0 of {n} tested strategy ideas survived the court"
+                 + (f" ({s['passed_final']} passed one by one, but the search as a whole"
+                    " failed the overfitting test)." if vetoed else "."))
     L = [head, "", "# Factory verdict 1", "",
          "## What was searched", "",
          (f"We tested {n} versions of {len(fams)} kinds of stock-picking idea on Philippine "
