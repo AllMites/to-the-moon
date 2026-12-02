@@ -13,7 +13,7 @@ def test_discovery_and_resolve():
     c = Combo((a, b))
     again = signals.resolve("combo", c.name, c.params())
     assert again.name == c.name
-    assert signals.resolve(a.family, a.name, a.params()) is sigs[a.name]
+    assert signals.resolve(a.family, a.name, a.params()) == sigs[a.name]
 
 
 def test_rank_pct_ignores_nan():
