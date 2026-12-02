@@ -20,12 +20,22 @@ REBALANCE = (21, 63)
 # Timing families trade on the calendar; one cadence each, chosen to fit the rule.
 TIMING_REBALANCE = {"turn_of_month": (1,), "sell_in_may": (21,)}
 COMBO_REBALANCE = 21
+# Search 2 (decision 40): fewer trades. Every non-timing single variant, slower cadences.
+SLOW_REBALANCE = (126, 252)
 ERRORS = "_errors.jsonl"
 
 
-def plan() -> list[tuple[Signal, BuildSpec]]:
-    """Every (signal, spec) the search judges, in order: single variants, then combos."""
+def plan(search: int = 1) -> list[tuple[Signal, BuildSpec]]:
+    """Every (signal, spec) a search judges, in order. Search 1: single variants, then combos.
+    Search 2: non-timing single variants at SLOW_REBALANCE."""
     out: list[tuple[Signal, BuildSpec]] = []
+    if search == 2:
+        for s in signals.all_signals().values():
+            if s.family not in TIMING_REBALANCE:
+                out.extend((s, BuildSpec(rebalance_every=k)) for k in SLOW_REBALANCE)
+        return out
+    if search != 1:
+        raise ValueError(f"unknown search {search}")
     for s in signals.all_signals().values():
         for k in TIMING_REBALANCE.get(s.family, REBALANCE):
             out.append((s, BuildSpec(rebalance_every=k)))
@@ -52,7 +62,8 @@ def _record_error(root, signal: Signal, spec: BuildSpec, tid: str, exc: BaseExce
         fh.write(json.dumps(line, default=str) + "\n")
 
 
-def run(panel: Panel | None = None, root=None, limit: int | None = None) -> list[str]:
+def run(panel: Panel | None = None, root=None, limit: int | None = None,
+        search: int = 1) -> list[str]:
     """Judge the plan (first `limit` items) and return the ids of the registered trials.
 
     A trial already in the registry is not judged again (the registry is append-only and
@@ -61,7 +72,7 @@ def run(panel: Panel | None = None, root=None, limit: int | None = None) -> list
     if panel is None:
         from ttm.research.panel import build_panel
         panel = build_panel(root=root)
-    items = plan()
+    items = plan(search)
     if limit is not None:
         items = items[:limit]
     start, end = str(panel.days[0]), str(panel.days[-1])

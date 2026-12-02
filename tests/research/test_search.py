@@ -74,3 +74,12 @@ def test_raising_signal_is_recorded_not_skipped(panel, tmp_path, monkeypatch):
     assert rec["trial_id"] == search.trial_key(Boom(), spec, panel.days[0], panel.days[-1])
     # The errors file is not mistaken for a trial record.
     assert all(t.name != "boom_1" for t in registry.all_trials(tmp_path))
+
+
+def test_search_2_plan_is_slow_singles_only():
+    from ttm.research import search, signals
+    p = search.plan(2)
+    n = sum(1 for s in signals.all_signals().values() if s.family not in search.TIMING_REBALANCE)
+    assert len(p) == n * len(search.SLOW_REBALANCE)
+    assert {spec.rebalance_every for _, spec in p} == set(search.SLOW_REBALANCE)
+    assert all(sig.family != "combo" for sig, _ in p)
