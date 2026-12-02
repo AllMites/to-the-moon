@@ -65,7 +65,7 @@ Human lane: passbox. Nothing here waits on it.
 
 ## Status (track 2)
 - [x] X0
-- [ ] T1  - [ ] T2  - [ ] T3  - [ ] C  - [ ] PT1
-- [ ] S1  - [ ] S2  - [ ] S3  - [ ] Q
+- [x] T1  - [x] T2  - [x] T3  - [x] C (reviewed)  - [x] PT1
+- [x] S1 (incl. calendar)  - [ ] S2 dividend families: blocked, no dividend history before late 2025 (decision 37)  - [x] S3  - [x] Q
 - [ ] SR  - [ ] K  - [ ] L  - [ ] PT2
 - [ ] V  - [ ] I
