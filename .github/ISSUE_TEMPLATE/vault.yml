@@ -1,0 +1,15 @@
+name: Open the sealed data (Daniel only)
+description: Open the data from 2023 on, once, after the search is frozen. It cannot be sealed again.
+title: "Open the sealed data"
+labels: ["control:vault"]
+body:
+  - type: markdown
+    attributes:
+      value: "**Daniel only, and only once.** The sealed years are the final exam. After this, no result on them is a clean test again."
+  - type: input
+    id: confirm
+    attributes:
+      label: Confirm
+      description: Type OPEN in capitals to confirm.
+    validations:
+      required: true

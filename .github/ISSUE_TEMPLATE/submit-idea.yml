@@ -1,0 +1,36 @@
+name: Submit an idea
+description: Add a strategy idea to the queue. Daniel or Joseph.
+title: "Idea: "
+labels: ["control:submit-idea"]
+body:
+  - type: markdown
+    attributes:
+      value: Plain words are fine. The idea is written down before anyone tests it, and a result never rewrites it.
+  - type: input
+    id: idea_title
+    attributes:
+      label: Title
+      description: One short line, for example "Companies that buy back shares go up".
+    validations:
+      required: true
+  - type: textarea
+    id: claim
+    attributes:
+      label: Claim
+      description: The idea in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: why_true
+    attributes:
+      label: Why it might be true
+      description: The reason it could work.
+    validations:
+      required: true
+  - type: textarea
+    id: why_not
+    attributes:
+      label: Why it might not
+      description: The reason it could fail.
+    validations:
+      required: false

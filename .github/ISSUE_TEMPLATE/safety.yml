@@ -1,0 +1,23 @@
+name: Kill switch or a safety limit
+description: Turn the kill switch on (Daniel or Joseph), or off, or change a limit (Daniel only).
+title: "Safety change"
+labels: ["control:safety"]
+body:
+  - type: markdown
+    attributes:
+      value: "Turning the kill switch **on** is allowed for Daniel or Joseph. Turning it **off** and changing a limit are **Daniel only**."
+  - type: input
+    id: setting
+    attributes:
+      label: Setting
+      description: "One of: kill, max_drawdown, max_gap_vs_benchmark, max_weight."
+      placeholder: kill
+    validations:
+      required: true
+  - type: input
+    id: value
+    attributes:
+      label: New value
+      description: "For kill: on or off. For a limit: a percent above 0 and up to 100, for example 20%."
+    validations:
+      required: true

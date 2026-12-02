@@ -26,6 +26,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 TEMPLATE = Path(__file__).with_name("template.html")
+# Portal buttons open issue forms here (decision 41, .github/ISSUE_TEMPLATE/).
+REPO_URL = "https://github.com/AllMites/to-the-moon"
 GENESIS = "0" * 64
 TRAILING_DAYS = 126  # about 6 months of trading days, for the shortfall-vs-index limit
 
@@ -266,6 +268,7 @@ def build_model(control_dir: Path, trials_dir: Path, ledger_dir: Path, source: s
 
     return {
         "source": source,
+        "repo_url": REPO_URL,
         "built_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
         "factory": factory,
         "ideas": ideas,

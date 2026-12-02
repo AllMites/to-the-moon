@@ -1,0 +1,19 @@
+name: Move an idea
+description: Approve, start, pass or reject an idea in the queue. Daniel or Joseph.
+title: "Move an idea"
+labels: ["control:idea-status"]
+body:
+  - type: input
+    id: idea_file
+    attributes:
+      label: Idea file
+      description: The file name under control/ideas/, for example 2026-12-03-insider-buying-predicts-returns.md
+    validations:
+      required: true
+  - type: input
+    id: status
+    attributes:
+      label: New status
+      description: "One of: approved, running, passed, dead. Allowed moves: proposed to approved or dead; approved to running or dead; running to passed or dead."
+    validations:
+      required: true

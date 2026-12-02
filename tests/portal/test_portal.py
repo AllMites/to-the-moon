@@ -88,3 +88,20 @@ def test_parse_idea_front_matter():
     assert meta == {"title": "Buybacks go up", "from": "joseph", "status": "proposed",
                     "family": None, "trials": ["a", "b"]}
     assert body == "Claim here."
+
+
+def test_buttons_open_issue_forms(tmp_path):
+    from ttm.portal.build import REPO_URL
+
+    control, trials, ledger = _fixture(tmp_path)
+    out = tmp_path / "index.html"
+    model = build(out, control, trials, ledger, "fixture")
+    page = out.read_text(encoding="utf-8")
+    assert model["repo_url"] == REPO_URL == "https://github.com/AllMites/to-the-moon"
+    assert f'"repo_url":"{REPO_URL}"' in page
+    assert '"/issues/new?"' in page and "template=" in page
+    forms = Path(__file__).resolve().parents[2] / ".github" / "ISSUE_TEMPLATE"
+    for name in ("pause", "submit-idea", "idea-status", "book", "safety", "vault"):
+        assert f'form: "{name}.yml"' in page
+        assert (forms / f"{name}.yml").is_file()
+    assert "Tell your Claude" in page  # the sentence stays next to the button
