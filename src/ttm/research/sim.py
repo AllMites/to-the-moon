@@ -14,6 +14,7 @@ import numpy as np
 
 from ttm.engine.fees import load_fees
 from ttm.research.contracts import BuildSpec, Panel
+from ttm.truth.costs import cost_frac
 
 DEFAULT_SPEC = BuildSpec()
 
@@ -22,20 +23,10 @@ CostFn = Callable[[str, np.ndarray], np.ndarray]
 
 
 def default_cost_fn(fees_path=None) -> CostFn:
-    """Cost fraction per unit traded: fees from config/fees.toml plus half the spread.
-
-    The commission minimum is ignored (the book is fractional). Lane T3 ships the real one.
-    """
+    """Cost fraction per unit traded: ttm.truth.costs (fees from config/fees.toml plus half
+    the spread). The commission minimum is ignored (the book is fractional)."""
     f = load_fees(fees_path)
-    base = f.commission_rate * (1.0 + f.vat_rate) + f.pse_fee_rate + f.sccp_fee_rate
-
-    def cost(side: str, spread: np.ndarray) -> np.ndarray:
-        if side not in ("buy", "sell"):
-            raise ValueError(side)
-        extra = f.sales_tax_rate if side == "sell" else 0.0
-        return base + extra + 0.5 * np.asarray(spread, dtype=float)
-
-    return cost
+    return lambda side, spread: cost_frac(side, spread, f)
 
 
 def zero_cost(side: str, spread: np.ndarray) -> np.ndarray:

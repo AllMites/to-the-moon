@@ -14,10 +14,12 @@ DEFAULT_SPEC = BuildSpec()
 
 
 def eligible(scores: np.ndarray, panel: Panel, spec: BuildSpec) -> np.ndarray:
-    """bool [T, N]: listed, liquid enough and scored, all as known at row t."""
+    """bool [T, N]: listed, traded that day, liquid enough and scored, as known at row t.
+
+    A name with no bar at row t is not bought on a stale price (review finding)."""
     with np.errstate(invalid="ignore"):
         liquid = np.nan_to_num(panel.med_value, nan=-np.inf) >= spec.min_med_value
-    return panel.listed & liquid & np.isfinite(scores)
+    return panel.listed & np.isfinite(panel.close) & liquid & np.isfinite(scores)
 
 
 def rebalance_rows(scores: np.ndarray, panel: Panel, spec: BuildSpec = DEFAULT_SPEC
