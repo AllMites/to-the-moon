@@ -67,5 +67,5 @@ Human lane: passbox. Nothing here waits on it.
 - [x] X0
 - [x] T1  - [x] T2  - [x] T3  - [x] C (reviewed)  - [x] PT1
 - [x] S1 (incl. calendar)  - [ ] S2 dividend families: blocked, no dividend history before late 2025 (decision 37)  - [x] S3  - [x] Q
-- [ ] SR  - [ ] K  - [ ] L  - [ ] PT2
-- [ ] V  - [ ] I
+- [x] SR (searches 1 and 2 run: 0 of 205 survive)  - [x] K  - [x] L  - [x] PT2 (issue buttons)
+- [x] V (`docs/factory-verdict-1.md`)  - [ ] I idea rounds: 3 ideas queued in `control/ideas/`, next is the hold-until-it-drops-out rule (needs a builder change)
