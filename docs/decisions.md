@@ -35,3 +35,7 @@ Record the rule and the why. Newest last.
 31. **Portal is a static dashboard; controls are `control/` files edited through each person's Claude.** Every control change is a commit. Daniel alone approves book changes.
 32. **The daily paper ledger runs on GitHub Actions** with the data store in the Actions cache; raw PSE data never enters the repo. Daniel's PC is the fallback.
 33. **Data from 2023-01-01 on is sealed for track 2** and locked in code until the search is frozen; it is opened once.
+34. **Track 2 research window is 2011-01-03 to 2022-12-29.** The EDGE price history is sparse before 2011 (61 trading days in 2009, 146 in 2010, gaps up to 59 days), so daily returns there span several market days. This also affects paper 1's 2009-2010 rows; flagged for Joseph, not changed.
+35. **Benchmark = FMETF from 2013-12-02 (EDGE lists it as AETF), a liquidity-weighted top-30 proxy before that.** The proxy tracks FMETF with 9.1% annual tracking error over 2013-2022, so 2011-2013 results are reported separately from 2014-2022.
+36. **Trading costs include half the estimated bid-ask spread** (Abdi-Ranaldo estimate, data up to the day). Median round trip is about 2.1% for names above PHP 5,000,000 a day, not the 1.2% first assumed. The board-lot and tick table in `config/pse_lots.toml` is unverified.
+

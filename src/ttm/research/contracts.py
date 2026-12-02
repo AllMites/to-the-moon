@@ -14,7 +14,7 @@ import numpy as np
 
 # Decision 33: data from this day on is sealed for research until the search is frozen.
 VAULT_START = date(2023, 1, 1)
-RESEARCH_START = date(2009, 8, 3)
+RESEARCH_START = date(2011, 1, 3)   # decision 34: EDGE bars are sparse before 2011
 
 # Files other lanes produce under `<data root>/truth/` (all point-in-time via as_of).
 TRUTH_DIR = "truth"
