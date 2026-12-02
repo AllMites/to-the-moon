@@ -1,27 +1,30 @@
-Nothing passed: 0 of 149 tested strategy ideas survived the court.
+Nothing passed: 0 of 205 tested strategy ideas survived the court.
 
 # Factory verdict 1
 
 ## What was searched
 
-We tested 149 versions of 16 kinds of stock-picking idea on Philippine Stock Exchange history from 2011 to 2022, plus pairs of ideas blended together (91 pairs). Each version buys the top fifth of stocks by its score, pays realistic trading costs, and is compared with simply holding the index fund. The list of versions was fixed before any result was seen. Data from 2023 on was kept sealed and not used.
+We tested 205 versions of 16 kinds of stock-picking idea on Philippine Stock Exchange history from 2011 to 2022, plus pairs of ideas blended together (91 pairs). Each version buys the top fifth of stocks by its score, pays realistic trading costs, and is compared with simply holding the index fund. The list of versions was fixed before any result was seen. Data from 2023 on was kept sealed and not used.
 
-Testing many ideas makes some look good by luck. Every score below is corrected for all 149 tries, not just the one shown.
+Testing many ideas makes some look good by luck. Every score below is corrected for all 205 tries, not just the one shown.
 
 ## Result
 
-- Ideas tested: 149
+- Ideas tested: 205
 - Survived: 0
-- Best score after correcting for luck: 0.00
-- Search-level overfitting risk (PBO): 0.01. This is the chance that the version which looked best in one half of history does worse than the typical version in the other half; 0.5 or more means the ranking is mostly luck.
+- Best score after correcting for luck: 0.01
+- Search-level overfitting risk (PBO): 0.12. This is the chance that the version which looked best in one half of history does worse than the typical version in the other half; 0.5 or more means the ranking is mostly luck.
 
 ## What this means (planner's reading)
 
-- Costs decide almost everything. The median version traded its whole book about 5.6 times a year; at roughly 2.5% per round trip on these names that is about 14% a year lost to costs, close to the median shortfall of 16%. Only 5 of 149 versions beat the index fund at all.
-- The search did not fool itself (PBO 0.01). The ideas are not lucky noise that looks good; they are honestly bad after costs.
-- The closest to useful: buying stocks near their 52-week high, rebalanced every quarter: +3.6% a year over the index fund overall, +4.6% a year against the real index fund from Dec 2013, positive in at least 3 of 4 periods and still positive on the most liquid names. Its luck-corrected score is still near zero, so this is a hint, not a result.
-- Two handicaps make every number here too low: no dividends (decision 37) and an equal-weight book of mid-size names against a fund that holds the 30 largest.
-- Next search (planned, decision 40): fewer trades. Slower rebalancing and longer holding, on the same families. It adds to the trial count, so it must clear a higher bar.
+Two fixed searches ran: search 1 (149 versions, monthly and quarterly trading, single ideas and pairs) and search 2 (56 versions, the same single ideas traded every half year and every year). Every score is corrected for all 205.
+
+- Costs decided search 1. The median version traded its whole book about 5.6 times a year; at roughly 2.5% a round trip on these names that is about 14% a year, close to the median shortfall of 16%. Only 5 of 149 beat the index fund at all.
+- Trading less helped but did not create an edge. In search 2 the losses shrink, yet nothing is both better than the index fund and stable across periods.
+- The search did not fool itself (overfitting risk 0.12). The ideas are honestly weak after costs, not lucky noise.
+- The most persistent hint: buying stocks near their 52-week high. Quarterly: +3.6% a year over the index fund, +4.6% a year against the real index fund from Dec 2013, positive in 3 of 4 periods, still positive on the most liquid names. Yearly: +3.1%. Its luck-corrected score is near zero, so it is a hint, not a result.
+- Two handicaps push every number down: no dividends (decision 37) and an equal-weight book of mid-size names against a fund holding the 30 largest.
+- Honest bottom line: on free PSE data, with real costs, none of these 16 textbook ideas beats simply holding the index fund. The useful next steps change the data or the trading, not the number of ideas: dividend history (blocked on data), a hold-until-it-drops-out rule that trades only names that leave the top group, and ideas from company filings.
 
 ## Each kind of idea
 
@@ -29,11 +32,11 @@ Testing many ideas makes some look good by luck. Every score below is corrected 
 
 | | |
 |---|---|
-| Versions tried (variant x rebalance) | 2 |
-| Best variant | attfade_5 (rebalance every 63 trading days) |
-| Net gain over the index fund, per year | -22.8% |
-| Same, 2011 to Nov 2013 (stand-in benchmark) | -35.7% |
-| Same, Dec 2013 to 2022 (real index fund) | -19.0% |
+| Versions tried (variant x rebalance) | 4 |
+| Best variant | attfade_5 (rebalance every 252 trading days) |
+| Net gain over the index fund, per year | -2.0% |
+| Same, 2011 to Nov 2013 (stand-in benchmark) | -8.0% |
+| Same, Dec 2013 to 2022 (real index fund) | -0.3% |
 | Score after correcting for luck (0 to 1, pass at 0.95) | 0.00 |
 | Verdict | FAIL: lost to the index fund after costs |
 | Overfitting risk within this kind (PBO) | 0.00 |
@@ -42,141 +45,141 @@ Testing many ideas makes some look good by luck. Every score below is corrected 
 
 | | |
 |---|---|
-| Versions tried (variant x rebalance) | 2 |
+| Versions tried (variant x rebalance) | 4 |
 | Best variant | high52w_252 (rebalance every 63 trading days) |
 | Net gain over the index fund, per year | +3.6% |
 | Same, 2011 to Nov 2013 (stand-in benchmark) | -1.4% |
 | Same, Dec 2013 to 2022 (real index fund) | +4.6% |
 | Score after correcting for luck (0 to 1, pass at 0.95) | 0.00 |
 | Verdict | FAIL: could be luck (score after luck correction below 0.95) |
-| Overfitting risk within this kind (PBO) | 0.20 |
+| Overfitting risk within this kind (PBO) | 0.34 |
 
 ### illiquidity
 
 | | |
 |---|---|
-| Versions tried (variant x rebalance) | 4 |
-| Best variant | illiq_126 (rebalance every 21 trading days) |
-| Net gain over the index fund, per year | -10.3% |
-| Same, 2011 to Nov 2013 (stand-in benchmark) | -29.7% |
-| Same, Dec 2013 to 2022 (real index fund) | -5.3% |
+| Versions tried (variant x rebalance) | 8 |
+| Best variant | illiq_126 (rebalance every 252 trading days) |
+| Net gain over the index fund, per year | -1.8% |
+| Same, 2011 to Nov 2013 (stand-in benchmark) | -10.9% |
+| Same, Dec 2013 to 2022 (real index fund) | +0.5% |
 | Score after correcting for luck (0 to 1, pass at 0.95) | 0.00 |
 | Verdict | FAIL: lost to the index fund after costs |
-| Overfitting risk within this kind (PBO) | 0.77 |
+| Overfitting risk within this kind (PBO) | 0.05 |
 
 ### lottery_avoid
 
 | | |
 |---|---|
-| Versions tried (variant x rebalance) | 4 |
-| Best variant | lottery_63 (rebalance every 63 trading days) |
-| Net gain over the index fund, per year | -7.6% |
-| Same, 2011 to Nov 2013 (stand-in benchmark) | -8.9% |
-| Same, Dec 2013 to 2022 (real index fund) | -7.2% |
+| Versions tried (variant x rebalance) | 8 |
+| Best variant | lottery_63 (rebalance every 252 trading days) |
+| Net gain over the index fund, per year | -3.2% |
+| Same, 2011 to Nov 2013 (stand-in benchmark) | -5.3% |
+| Same, Dec 2013 to 2022 (real index fund) | -2.6% |
 | Score after correcting for luck (0 to 1, pass at 0.95) | 0.00 |
 | Verdict | FAIL: lost to the index fund after costs |
-| Overfitting risk within this kind (PBO) | 0.16 |
+| Overfitting risk within this kind (PBO) | 0.15 |
 
 ### low_beta
 
 | | |
 |---|---|
-| Versions tried (variant x rebalance) | 2 |
-| Best variant | lowbeta_252 (rebalance every 63 trading days) |
-| Net gain over the index fund, per year | -10.0% |
-| Same, 2011 to Nov 2013 (stand-in benchmark) | -24.6% |
-| Same, Dec 2013 to 2022 (real index fund) | -7.0% |
+| Versions tried (variant x rebalance) | 4 |
+| Best variant | lowbeta_252 (rebalance every 252 trading days) |
+| Net gain over the index fund, per year | -9.1% |
+| Same, 2011 to Nov 2013 (stand-in benchmark) | -29.4% |
+| Same, Dec 2013 to 2022 (real index fund) | -5.0% |
 | Score after correcting for luck (0 to 1, pass at 0.95) | 0.00 |
 | Verdict | FAIL: lost to the index fund after costs |
-| Overfitting risk within this kind (PBO) | 0.12 |
+| Overfitting risk within this kind (PBO) | 0.42 |
 
 ### low_vol
 
 | | |
 |---|---|
-| Versions tried (variant x rebalance) | 4 |
-| Best variant | lowvol_63 (rebalance every 63 trading days) |
-| Net gain over the index fund, per year | -5.0% |
-| Same, 2011 to Nov 2013 (stand-in benchmark) | -4.2% |
-| Same, Dec 2013 to 2022 (real index fund) | -5.2% |
+| Versions tried (variant x rebalance) | 8 |
+| Best variant | lowvol_63 (rebalance every 126 trading days) |
+| Net gain over the index fund, per year | -4.4% |
+| Same, 2011 to Nov 2013 (stand-in benchmark) | -10.5% |
+| Same, Dec 2013 to 2022 (real index fund) | -2.7% |
 | Score after correcting for luck (0 to 1, pass at 0.95) | 0.00 |
 | Verdict | FAIL: lost to the index fund after costs |
-| Overfitting risk within this kind (PBO) | 0.09 |
+| Overfitting risk within this kind (PBO) | 0.45 |
 
 ### macro_tilt
 
 | | |
 |---|---|
-| Versions tried (variant x rebalance) | 8 |
-| Best variant | macro_tilt_sp500_252_63 (rebalance every 63 trading days) |
-| Net gain over the index fund, per year | -10.8% |
-| Same, 2011 to Nov 2013 (stand-in benchmark) | -6.9% |
-| Same, Dec 2013 to 2022 (real index fund) | -11.9% |
+| Versions tried (variant x rebalance) | 16 |
+| Best variant | macro_tilt_sp500_252_63 (rebalance every 252 trading days) |
+| Net gain over the index fund, per year | -4.9% |
+| Same, 2011 to Nov 2013 (stand-in benchmark) | -10.9% |
+| Same, Dec 2013 to 2022 (real index fund) | -3.2% |
 | Score after correcting for luck (0 to 1, pass at 0.95) | 0.00 |
 | Verdict | FAIL: lost to the index fund after costs |
-| Overfitting risk within this kind (PBO) | 0.18 |
+| Overfitting risk within this kind (PBO) | 0.14 |
 
 ### momentum
 
 | | |
 |---|---|
-| Versions tried (variant x rebalance) | 12 |
+| Versions tried (variant x rebalance) | 24 |
 | Best variant | mom_63_0 (rebalance every 63 trading days) |
 | Net gain over the index fund, per year | +2.9% |
 | Same, 2011 to Nov 2013 (stand-in benchmark) | +0.5% |
 | Same, Dec 2013 to 2022 (real index fund) | +3.6% |
 | Score after correcting for luck (0 to 1, pass at 0.95) | 0.00 |
 | Verdict | FAIL: could be luck (score after luck correction below 0.95) |
-| Overfitting risk within this kind (PBO) | 0.00 |
+| Overfitting risk within this kind (PBO) | 0.05 |
 
 ### news_tilt
 
 | | |
 |---|---|
-| Versions tried (variant x rebalance) | 4 |
-| Best variant | news_tilt_7_252 (rebalance every 63 trading days) |
-| Net gain over the index fund, per year | -7.5% |
+| Versions tried (variant x rebalance) | 8 |
+| Best variant | news_tilt_7_252 (rebalance every 252 trading days) |
+| Net gain over the index fund, per year | +6.1% |
 | Same, 2011 to Nov 2013 (stand-in benchmark) | n/a |
-| Same, Dec 2013 to 2022 (real index fund) | -7.5% |
-| Score after correcting for luck (0 to 1, pass at 0.95) | 0.00 |
-| Verdict | FAIL: lost to the index fund after costs |
-| Overfitting risk within this kind (PBO) | 0.01 |
+| Same, Dec 2013 to 2022 (real index fund) | +6.1% |
+| Score after correcting for luck (0 to 1, pass at 0.95) | 0.01 |
+| Verdict | FAIL: could be luck (score after luck correction below 0.95) |
+| Overfitting risk within this kind (PBO) | 0.20 |
 
 ### rate_sensitivity
 
 | | |
 |---|---|
-| Versions tried (variant x rebalance) | 2 |
-| Best variant | rate_sensitivity_504 (rebalance every 63 trading days) |
-| Net gain over the index fund, per year | -10.8% |
-| Same, 2011 to Nov 2013 (stand-in benchmark) | -22.2% |
-| Same, Dec 2013 to 2022 (real index fund) | -7.9% |
+| Versions tried (variant x rebalance) | 4 |
+| Best variant | rate_sensitivity_504 (rebalance every 252 trading days) |
+| Net gain over the index fund, per year | -4.2% |
+| Same, 2011 to Nov 2013 (stand-in benchmark) | -12.8% |
+| Same, Dec 2013 to 2022 (real index fund) | -2.0% |
 | Score after correcting for luck (0 to 1, pass at 0.95) | 0.00 |
 | Verdict | FAIL: lost to the index fund after costs |
-| Overfitting risk within this kind (PBO) | 0.48 |
+| Overfitting risk within this kind (PBO) | 0.03 |
 
 ### reversal
 
 | | |
 |---|---|
-| Versions tried (variant x rebalance) | 4 |
-| Best variant | rev_5 (rebalance every 63 trading days) |
-| Net gain over the index fund, per year | -19.3% |
-| Same, 2011 to Nov 2013 (stand-in benchmark) | -33.9% |
-| Same, Dec 2013 to 2022 (real index fund) | -15.1% |
+| Versions tried (variant x rebalance) | 8 |
+| Best variant | rev_5 (rebalance every 126 trading days) |
+| Net gain over the index fund, per year | -4.8% |
+| Same, 2011 to Nov 2013 (stand-in benchmark) | -8.3% |
+| Same, Dec 2013 to 2022 (real index fund) | -3.7% |
 | Score after correcting for luck (0 to 1, pass at 0.95) | 0.00 |
 | Verdict | FAIL: lost to the index fund after costs |
-| Overfitting risk within this kind (PBO) | 0.03 |
+| Overfitting risk within this kind (PBO) | 0.00 |
 
 ### same_month
 
 | | |
 |---|---|
-| Versions tried (variant x rebalance) | 4 |
-| Best variant | samemonth_5 (rebalance every 63 trading days) |
-| Net gain over the index fund, per year | -18.4% |
-| Same, 2011 to Nov 2013 (stand-in benchmark) | -49.1% |
-| Same, Dec 2013 to 2022 (real index fund) | -15.4% |
+| Versions tried (variant x rebalance) | 8 |
+| Best variant | samemonth_5 (rebalance every 252 trading days) |
+| Net gain over the index fund, per year | -4.3% |
+| Same, 2011 to Nov 2013 (stand-in benchmark) | -38.0% |
+| Same, Dec 2013 to 2022 (real index fund) | -0.9% |
 | Score after correcting for luck (0 to 1, pass at 0.95) | 0.00 |
 | Verdict | FAIL: lost to the index fund after costs |
 | Overfitting risk within this kind (PBO) | 0.00 |
@@ -197,14 +200,14 @@ Testing many ideas makes some look good by luck. Every score below is corrected 
 
 | | |
 |---|---|
-| Versions tried (variant x rebalance) | 2 |
-| Best variant | trend_200 (rebalance every 63 trading days) |
-| Net gain over the index fund, per year | -3.1% |
-| Same, 2011 to Nov 2013 (stand-in benchmark) | -20.7% |
-| Same, Dec 2013 to 2022 (real index fund) | +0.8% |
+| Versions tried (variant x rebalance) | 4 |
+| Best variant | trend_200 (rebalance every 126 trading days) |
+| Net gain over the index fund, per year | -1.5% |
+| Same, 2011 to Nov 2013 (stand-in benchmark) | -17.2% |
+| Same, Dec 2013 to 2022 (real index fund) | +2.0% |
 | Score after correcting for luck (0 to 1, pass at 0.95) | 0.00 |
 | Verdict | FAIL: lost to the index fund after costs |
-| Overfitting risk within this kind (PBO) | 0.43 |
+| Overfitting risk within this kind (PBO) | 0.13 |
 
 ### turn_of_month
 
@@ -222,14 +225,14 @@ Testing many ideas makes some look good by luck. Every score below is corrected 
 
 | | |
 |---|---|
-| Versions tried (variant x rebalance) | 2 |
-| Best variant | us_lead_252 (rebalance every 63 trading days) |
-| Net gain over the index fund, per year | -12.3% |
-| Same, 2011 to Nov 2013 (stand-in benchmark) | -17.7% |
-| Same, Dec 2013 to 2022 (real index fund) | -10.8% |
+| Versions tried (variant x rebalance) | 4 |
+| Best variant | us_lead_252 (rebalance every 252 trading days) |
+| Net gain over the index fund, per year | -5.8% |
+| Same, 2011 to Nov 2013 (stand-in benchmark) | -15.0% |
+| Same, Dec 2013 to 2022 (real index fund) | -3.1% |
 | Score after correcting for luck (0 to 1, pass at 0.95) | 0.00 |
 | Verdict | FAIL: lost to the index fund after costs |
-| Overfitting risk within this kind (PBO) | 0.00 |
+| Overfitting risk within this kind (PBO) | 0.06 |
 
 ## Blended pairs
 
@@ -241,8 +244,8 @@ Before December 2013 there was no index fund to compare with, so a stand-in was 
 
 | | 2011 to Nov 2013 (stand-in) | Dec 2013 to 2022 (index fund) |
 |---|---|---|
-| Median net gain per year, all versions | -24.5% | -13.7% |
-| Versions ahead of the benchmark | 1 of 132 | 7 of 149 |
+| Median net gain per year, all versions | -23.1% | -9.5% |
+| Versions ahead of the benchmark | 2 of 184 | 16 of 205 |
 
 ## Standing caveats
 
