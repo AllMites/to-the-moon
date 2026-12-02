@@ -108,6 +108,14 @@ def test_vault_is_refused(tmp_path):
     assert registry.count(tmp_path) == 0            # vault runs do not join research
 
 
+def test_research_data_cannot_be_judged_outside_the_research_count(noise_panel, tmp_path):
+    """Labelling a research-window trial "vault" or "live" would keep it out of N."""
+    for purpose in ("vault", "live"):
+        with pytest.raises(ValueError):
+            court.judge(MomentumSignal(), noise_panel, root=tmp_path, purpose=purpose)
+    assert registry.count(tmp_path, purpose=None) == 0
+
+
 def test_search_pbo(noise_search, tmp_path):
     root, _ = noise_search
     ids = [t.trial_id for t in registry.all_trials(root) if t.family == "noise"][:40]

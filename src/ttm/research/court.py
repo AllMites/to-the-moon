@@ -74,6 +74,11 @@ def judge(signal: Signal, panel: Panel, spec: BuildSpec = DEFAULT_SPEC, *,
         raise ValueError(purpose)
     if purpose == "research" and panel.days[-1] >= VAULT_START:
         raise VaultSealed(f"panel ends {panel.days[-1]}, on or after {VAULT_START}")
+    if purpose != "research" and panel.days[-1] < VAULT_START:
+        # A vault or live run on research data would be judged outside the research
+        # count, so a search could dodge the deflation by labelling its trials "vault".
+        raise ValueError(f"purpose {purpose!r} needs a panel reaching {VAULT_START}; "
+                         f"this one ends {panel.days[-1]}")
 
     params = dict(signal.params())
     spec_d = asdict(spec)

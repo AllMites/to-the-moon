@@ -222,3 +222,50 @@ def test_trial_id_is_stable_and_order_free():
     b = registry.trial_id("f", "n", {"y": 2, "x": 1}, {"s": 1}, "a", "b")
     assert a == b and len(a) == 40
     assert a != registry.trial_id("f", "n", {"x": 1, "y": 2}, {"s": 1}, "a", "c")
+
+
+# ---- timing and cost, hand-computed (review) ---------------------------------------
+
+def test_hand_computed_round_trip_with_costs():
+    """8 rows, 1 name. Target 1.0 set at close 2 (bought at open 3), 0 set at close 5
+    (sold at open 6). The book may earn oret[4], oret[5], oret[6] and nothing else.
+    Buy cost uses spread[2], sell cost uses spread[5] plus sales tax."""
+    from ttm.engine.fees import load_fees
+    p = make_panel(8, 1, seed=0)
+    oret = np.array([[np.nan], [0.50], [0.40], [0.30], [0.02], [-0.03], [0.05], [0.70]])
+    spread = np.array([[0.9], [0.9], [0.010], [0.9], [0.9], [0.030], [0.9], [0.9]])
+    p = replace(p, oret=oret, spread=spread, bench_ret=np.zeros(8))
+    target = np.zeros((8, 1))
+    target[2:5, 0] = 1.0
+    r = sim.run(p, target)
+
+    f = load_fees()
+    base = f.commission_rate * (1 + f.vat_rate) + f.pse_fee_rate + f.sccp_fee_rate
+    c_buy = base + 0.5 * 0.010
+    c_sell = base + f.sales_tax_rate + 0.5 * 0.030
+    want = np.zeros(8)
+    want[4] = 1.02 * (1 - c_buy) - 1
+    want[5] = -0.03
+    want[6] = 0.05
+    want[7] = -c_sell                                 # cash after the sale; +70% not earned
+    np.testing.assert_allclose(r.net, want, rtol=0, atol=1e-15)
+    np.testing.assert_allclose(r.cost, [0, 0, 0, 0, c_buy, 0, 0, c_sell], atol=1e-15)
+    assert r.start == 4
+    # One-way turnover: (1 bought + 1 sold) / 2 over (8 - 4) / 252 years.
+    assert r.turnover == pytest.approx(1.0 / (4 / 252))
+
+
+def test_realized_return_peek_earns_nothing_extra(tmp_path):
+    """Scores at row t = oret[t+1], the open-to-open return ending at the open the book
+    trades at. The timing rule says the book cannot earn it, so before costs it makes no
+    excess; scoring with oret[t+2] (what the book does earn) makes a fortune."""
+    from _synth import PeekSignal
+    p = make_panel(seed=1)
+    spec = BuildSpec(rebalance_every=1)
+    out = {}
+    for ahead in (1, 2):
+        w = build.weights(PeekSignal(ahead=ahead).scores(p), p, spec)
+        r = sim.run(p, w, spec, cost_fn=sim.zero_cost)
+        out[ahead] = stats.ann_mean(r.excess[r.start:])
+    assert abs(out[1]) < 0.1                         # ~3 standard errors of pure noise
+    assert out[2] > 2.0
