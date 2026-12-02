@@ -1,0 +1,16 @@
+name: Pause or resume the daily run
+description: Stop or restart the daily paper ledger. Daniel or Joseph.
+title: "Pause the daily run"
+labels: ["control:pause"]
+body:
+  - type: markdown
+    attributes:
+      value: Press **Submit new issue**. A job applies the change in about a minute, comments here and closes this page.
+  - type: input
+    id: run
+    attributes:
+      label: Pause or resume
+      description: "Type pause or resume."
+      placeholder: pause
+    validations:
+      required: true

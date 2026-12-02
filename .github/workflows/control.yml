@@ -1,0 +1,115 @@
+# Portal buttons (decision 41): a control:<action> issue changes control/ through
+# ttm.research.issueops, which checks the author and every value. Issue text reaches the
+# shell only through env variables and a file, never through ${{ }} inside a script.
+name: control
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: write
+  issues: write
+
+# One control change at a time, so two issues never race on control/ or portal/.
+# Note: GitHub keeps at most one run waiting per group; see docs/portal-controls.md.
+concurrency:
+  group: control
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    if: >-
+      (github.event.action == 'opened' &&
+       contains(join(github.event.issue.labels.*.name, ' '), 'control:')) ||
+      (github.event.action == 'labeled' && startsWith(github.event.label.name, 'control:'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+      AUTHOR: ${{ github.event.issue.user.login }}
+      ISSUE_BODY: ${{ github.event.issue.body }}
+      LABELS_JSON: ${{ toJSON(github.event.issue.labels.*.name) }}
+      EVENT_LABEL: ${{ github.event.label.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip if the issue is already handled
+        id: state
+        # Opening an issue with a label fires both "opened" and "labeled"; the second run
+        # waits in the concurrency group and finds the issue closed.
+        run: |
+          state=$(gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json state --jq .state)
+          echo "open=$([ "$state" = "OPEN" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+
+      - uses: astral-sh/setup-uv@v5
+        if: steps.state.outputs.open == 'yes'
+
+      - name: Install dependencies
+        if: steps.state.outputs.open == 'yes'
+        run: uv sync --frozen
+
+      - name: Apply the change
+        id: apply
+        if: steps.state.outputs.open == 'yes'
+        run: |
+          if [ -n "$EVENT_LABEL" ]; then
+            label="$EVENT_LABEL"
+          else
+            label=$(printf '%s' "$LABELS_JSON" | jq -r '[.[] | select(startswith("control:"))][0]')
+          fi
+          printf '%s' "$ISSUE_BODY" > "$RUNNER_TEMP/body.md"
+          set +e
+          uv run python -m ttm.research.issueops --label "$label" --author "$AUTHOR" \
+            --body-file "$RUNNER_TEMP/body.md" > "$RUNNER_TEMP/result.txt" 2>&1
+          code=$?
+          set -e
+          cat "$RUNNER_TEMP/result.txt"
+          echo "ok=$([ "$code" = 0 ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+          # The CLI accepted the label, so it is one of the known control:<action> names.
+          echo "action=${label#control:}" >> "$GITHUB_OUTPUT"
+
+      - name: Commit, rebuild the portal, push
+        if: steps.state.outputs.open == 'yes' && steps.apply.outputs.ok == 'yes'
+        env:
+          ACTION: ${{ steps.apply.outputs.action }}
+        run: |
+          git config user.name "ttm-control-bot"
+          git config user.email "ttm-control-bot@users.noreply.github.com"
+          git add control
+          if git diff --cached --quiet; then
+            echo "control/ unchanged (the value was already set)"
+            exit 0
+          fi
+          git commit -m "control: $ACTION by $AUTHOR (#$ISSUE)"
+          uv run python -m ttm.portal
+          git add portal/index.html
+          if ! git diff --cached --quiet; then
+            git commit -m "portal: rebuild after #$ISSUE"
+          fi
+          # The daily ledger job may push meanwhile: rebase and retry.
+          for i in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          echo "push failed" >&2
+          exit 1
+
+      - name: Comment and close
+        if: steps.state.outputs.open == 'yes' && steps.apply.outputs.ok == 'yes'
+        run: |
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/result.txt"
+          gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY" --reason completed
+
+      - name: Refuse and close
+        if: steps.state.outputs.open == 'yes' && steps.apply.outputs.ok != 'yes'
+        run: |
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/result.txt"
+          gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY" --reason "not planned"
+
+      - name: Report a failed run on the issue
+        if: failure() && steps.state.outputs.open == 'yes'
+        run: |
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" \
+            --body "The control job failed before finishing. Nothing was pushed; see the Actions tab."

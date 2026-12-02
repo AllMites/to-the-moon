@@ -1,0 +1,23 @@
+name: Change the book (Daniel only)
+description: Add a passed strategy to the paper portfolio, or remove one. Only Daniel (AllMites) can do this.
+title: "Change the book"
+labels: ["control:book"]
+body:
+  - type: markdown
+    attributes:
+      value: "**Daniel only.** If anyone else submits this, the job refuses it and closes the issue."
+  - type: input
+    id: change
+    attributes:
+      label: Add or remove
+      description: "Type add or remove."
+      placeholder: add
+    validations:
+      required: true
+  - type: input
+    id: trial_id
+    attributes:
+      label: Trial id
+      description: The full trial id (40 characters). To add, the trial must have passed every check.
+    validations:
+      required: true
